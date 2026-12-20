@@ -135,6 +135,11 @@ jobs:
               const fs = require('fs');
               const p = 'android/app/build.gradle';
               let g = fs.readFileSync(p, 'utf8');
+              const target = /buildTypes\s*\{[\s\S]*?release\s*\{/;
+              if (!target.test(g)) {
+                throw new Error('Bloco buildTypes.release nao encontrado em android/app/build.gradle');
+              }
+              g = g.replace(target, (m) => m + '\n            signingConfig signingConfigs.release');
               const signingBlock = \`
           signingConfigs {
               release {
@@ -146,8 +151,8 @@ jobs:
           }
           buildTypes {\`;
               g = g.replace(/buildTypes\s*\{/, signingBlock);
-              g = g.replace(/release\s*\{/, 'release {\n            signingConfig signingConfigs.release');
               fs.writeFileSync(p, g);
+              console.log('signingConfigs.release vinculado ao buildTypes.release com sucesso.');
             "
             echo "signed=true" >> "$GITHUB_OUTPUT"
             echo "Assinatura permanente configurada com sucesso."
