@@ -675,8 +675,14 @@ function FittrackApp() {
     { id: 'profile', label: 'Perfil', icon: UserIcon },
   ];
 
+  const isCoachTab = activeTab === 'coach';
+
   return (
-    <div className="min-h-screen bg-[#090C10] text-[#F4F6F9] flex flex-col lg:flex-row">
+    <div
+      className={`bg-[#090C10] text-[#F4F6F9] flex flex-col lg:flex-row ${
+        isCoachTab ? 'h-[100dvh] overflow-hidden' : 'min-h-screen'
+      }`}
+    >
       {/* Desktop Left Sidebar */}
       <aside className="hidden lg:flex lg:flex-col lg:w-64 lg:shrink-0 bg-[#0D1116] border-r border-white/5 p-5 justify-between sticky top-0 h-screen">
         <div className="space-y-7">
@@ -744,7 +750,7 @@ function FittrackApp() {
       </aside>
 
       {/* Main Content Area */}
-      <div className="flex-1 flex flex-col min-w-0">
+      <div className={`flex-1 flex flex-col min-w-0 ${isCoachTab ? 'min-h-0 overflow-hidden' : ''}`}>
         {/* Compact Mobile Top Bar with safe-area padding */}
         <header className="lg:hidden sticky top-0 z-30 min-h-14 pt-safe pb-2 px-4 bg-[#090C10]/90 backdrop-blur-md border-b border-white/5 flex items-center justify-between gap-2">
           <button
@@ -795,7 +801,13 @@ function FittrackApp() {
           </div>
         </header>
 
-        <main className="flex-1 w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-5 pb-28 lg:pb-10">
+        <main
+          className={
+            isCoachTab
+              ? 'flex-1 min-h-0 w-full max-w-4xl mx-auto px-2.5 sm:px-6 lg:px-8 pt-2 pb-[calc(4rem+max(1.25rem,env(safe-area-inset-bottom,0px))+0.5rem)] lg:py-5 flex flex-col overflow-hidden'
+              : 'flex-1 w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-5 pb-28 lg:pb-10'
+          }
+        >
           <OfflineBanner
             isOnline={isOnline}
             pendingCount={pendingCount}
@@ -1071,7 +1083,7 @@ function FittrackApp() {
                 }`}
               >
                 <Icon className="w-5 h-5" />
-                <span className="text-[10px] font-semibold tracking-tight whitespace-nowrap">
+                <span className="text-[11px] font-semibold tracking-tight whitespace-nowrap">
                   {item.label}
                 </span>
               </button>

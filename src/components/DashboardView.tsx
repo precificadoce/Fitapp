@@ -113,7 +113,7 @@ export function DashboardView({
           <div className="flex items-center gap-2.5 bg-[#13171D] border border-white/5 rounded-2xl px-4 py-2.5">
             <Flame className="w-5 h-5 text-[#FF8F5E]" />
             <div>
-              <p className="text-[11px] text-[#8E99A8] leading-tight">Sequência</p>
+              <p className="text-xs text-[#8E99A8] leading-tight">Sequência</p>
               <p className="text-sm font-bold font-mono tabular-nums text-[#F4F6F9]">
                 {profile.streakDays ?? recentCompleted.length} dias
               </p>
@@ -142,7 +142,7 @@ export function DashboardView({
                   return (
                     <div key={`${day}-${idx}`} className="flex flex-col items-center gap-1">
                       <span
-                        className={`w-7 h-7 rounded-full flex items-center justify-center text-[11px] font-bold transition ${
+                        className={`w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold transition ${
                           done
                             ? 'bg-[#C8F135] text-[#090C10]'
                             : 'bg-[#1D232C] text-[#6F7A88] border border-white/5'
@@ -150,7 +150,7 @@ export function DashboardView({
                       >
                         {done ? <Check className="w-3.5 h-3.5 stroke-[3]" /> : day}
                       </span>
-                      <span className="text-[10px] text-[#7D8794]">{day}</span>
+                      <span className="text-xs text-[#7D8794]">{day}</span>
                     </div>
                   );
                 })}
@@ -242,13 +242,13 @@ export function DashboardView({
             <div className="flex items-center justify-between gap-4">
               <div className="space-y-3">
                 <div>
-                  <p className="text-[11px] text-[#8E99A8]">Consumido</p>
+                  <p className="text-xs text-[#8E99A8]">Consumido</p>
                   <p className="text-xl font-bold font-mono tabular-nums text-[#F4F6F9]">
                     {caloriesEaten} <span className="text-xs font-normal text-[#7D8794]">kcal</span>
                   </p>
                 </div>
                 <div>
-                  <p className="text-[11px] text-[#8E99A8]">Gasto no treino</p>
+                  <p className="text-xs text-[#8E99A8]">Gasto no treino</p>
                   <p className="text-xl font-bold font-mono tabular-nums text-[#FF8F5E]">
                     {burnedKcal} <span className="text-xs font-normal text-[#7D8794]">kcal</span>
                   </p>
@@ -257,7 +257,7 @@ export function DashboardView({
 
               <ProgressRing value={caloriesEaten} max={targetKcal} size={118} strokeWidth={10} color="#FF8F5E">
                 <span className="text-xl font-extrabold font-mono tabular-nums leading-none">{kcalLeft}</span>
-                <span className="text-[10px] text-[#8E99A8] mt-1">kcal restantes</span>
+                <span className="text-[11px] text-[#8E99A8] mt-1">kcal restantes</span>
               </ProgressRing>
             </div>
 
@@ -268,7 +268,7 @@ export function DashboardView({
                 { label: 'Gorduras', val: fatsEaten, max: targetFats, color: '#7AA2F7' },
               ].map((m) => (
                 <div key={m.label} className="space-y-1.5">
-                  <p className="text-[11px] text-[#8E99A8] truncate">{m.label}</p>
+                  <p className="text-xs text-[#8E99A8] truncate">{m.label}</p>
                   <div className="h-1.5 rounded-full bg-white/10 overflow-hidden">
                     <div
                       className="h-full rounded-full transition-all duration-300"
@@ -278,7 +278,7 @@ export function DashboardView({
                       }}
                     />
                   </div>
-                  <p className="text-[11px] font-mono tabular-nums text-[#CBD3DE]">
+                  <p className="text-xs font-mono tabular-nums text-[#CBD3DE]">
                     {m.val} / {m.max}g
                   </p>
                 </div>
@@ -287,7 +287,7 @@ export function DashboardView({
 
             <div className="pt-3 border-t border-white/5 flex items-center justify-between gap-3">
               <div className="flex-1 min-w-0 space-y-1.5">
-                <div className="flex items-center justify-between text-[11px]">
+                <div className="flex items-center justify-between text-xs">
                   <span className="text-[#9AA4B2] inline-flex items-center gap-1.5 font-medium">
                     <Droplets className="w-3.5 h-3.5 text-[#38BDF8]" />
                     Água hoje
@@ -306,7 +306,7 @@ export function DashboardView({
               <button
                 type="button"
                 onClick={() => void onAddWater(today, 250)}
-                className="px-3 py-1.5 rounded-xl bg-[#38BDF8]/15 border border-[#38BDF8]/30 text-[#38BDF8] text-[11px] font-bold hover:bg-[#38BDF8]/25 active:scale-[0.98] transition whitespace-nowrap shrink-0"
+                className="px-3 py-2 rounded-xl bg-[#38BDF8]/15 border border-[#38BDF8]/30 text-[#38BDF8] text-xs font-bold hover:bg-[#38BDF8]/25 active:scale-[0.98] transition whitespace-nowrap shrink-0"
               >
                 +250 ml
               </button>

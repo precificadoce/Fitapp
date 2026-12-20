@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { Send, Loader2, Brain, Trash2, Plus, Sparkles, WifiOff } from 'lucide-react';
+import { Send, Loader2, Brain, Trash2, Plus, Sparkles, WifiOff, X } from 'lucide-react';
 import type {
   AiMemoryItem,
   BodyLog,
@@ -40,8 +40,141 @@ const STARTER_PROMPTS = [
   'Como estão minhas séries e cargas recentes? Posso evoluir com segurança?',
   'Hoje treinei peito, ombro e tríceps.',
   'Comi 200 g de arroz e 150 g de frango.',
-  'Estou há duas semanas sem treinar. Como retorno com segurança?',
+  'Bebi 500 ml de água agora.',
 ];
+
+function renderInlineBold(text: string): React.ReactNode[] {
+  const parts = text.split(/(\*\*[^*]+\*\*)/g);
+  return parts.map((part, idx) => {
+    if (part.startsWith('**') && part.endsWith('**') && part.length > 4) {
+      return (
+        <strong key={idx} className="font-semibold text-white">
+          {part.slice(2, -2)}
+        </strong>
+      );
+    }
+    return <React.Fragment key={idx}>{part}</React.Fragment>;
+  });
+}
+
+function normalizeCoachText(raw: string): string {
+  let text = raw.replace(/\r\n/g, '\n').trim();
+
+  // Break dense legacy replies before known section labels when written inline
+  text = text.replace(
+    /([.!?])\s+(Pontos(?:\s+objetivos)?\s+de\s+atenção:|Próximos\s+passos:|Recomendações:|Sugestões:|Resumo:|Observações:|Ajustes\s+sugeridos:)/gi,
+    '$1\n\n$2\n',
+  );
+
+  // Break inline numbered points like " 1) ..." / " 2) ..." / " 3. ..." after sentence boundaries or colons
+  text = text.replace(/([.!?:;—])\s+(\d{1,2}[.)]\s+)/g, '$1\n\n$2');
+
+  // Break inline bullet markers after a colon or sentence
+  text = text.replace(/([.!?:"])\s+(-\s+|\•\s+)/g, '$1\n\n$2');
+
+  // Clean up excessive blank lines
+  text = text.replace(/\n{3,}/g, '\n\n');
+  return text;
+}
+
+function FormattedCoachMessage({ content }: { content: string }) {
+  const normalized = normalizeCoachText(content);
+  const blocks = normalized.split(/\n{2,}/).filter((b) => b.trim().length > 0);
+
+  return (
+    <div className="space-y-3.5 text-[15px] sm:text-base leading-[1.7] text-[#E8EDF4]">
+      {blocks.map((block, bIdx) => {
+        const lines = block
+          .split('\n')
+          .map((l) => l.trim())
+          .filter(Boolean);
+
+        if (lines.length === 1) {
+          const line = lines[0];
+          const numMatch = line.match(/^(\d{1,2})[.)]\s+([\s\S]+)$/);
+          if (numMatch) {
+            return (
+              <div key={bIdx} className="flex items-start gap-2.5">
+                <span className="mt-0.5 min-w-[1.5rem] h-6 px-1.5 rounded-lg bg-[#C8F135]/15 text-[#C8F135] text-xs font-bold font-mono flex items-center justify-center shrink-0">
+                  {numMatch[1]}
+                </span>
+                <p className="flex-1 min-w-0">{renderInlineBold(numMatch[2])}</p>
+              </div>
+            );
+          }
+
+          const bulletMatch = line.match(/^[-*•]\s+([\s\S]+)$/);
+          if (bulletMatch) {
+            return (
+              <div key={bIdx} className="flex items-start gap-2.5">
+                <span className="w-2 h-2 rounded-full bg-[#C8F135] mt-2.5 shrink-0" />
+                <p className="flex-1 min-w-0">{renderInlineBold(bulletMatch[1])}</p>
+              </div>
+            );
+          }
+
+          const headingMatch = line.match(/^#{1,3}\s+([\s\S]+)$/);
+          if (headingMatch) {
+            return (
+              <p key={bIdx} className="font-bold text-white text-[15.5px] sm:text-lg pt-1">
+                {renderInlineBold(headingMatch[1])}
+              </p>
+            );
+          }
+
+          const isShortHeading =
+            line.endsWith(':') && line.length <= 68 && !line.includes('. ');
+          if (isShortHeading) {
+            return (
+              <p key={bIdx} className="font-bold text-white pt-1">
+                {renderInlineBold(line)}
+              </p>
+            );
+          }
+
+          return <p key={bIdx}>{renderInlineBold(line)}</p>;
+        }
+
+        return (
+          <div key={bIdx} className="space-y-2.5">
+            {lines.map((line, lIdx) => {
+              const numMatch = line.match(/^(\d{1,2})[.)]\s+([\s\S]+)$/);
+              if (numMatch) {
+                return (
+                  <div key={lIdx} className="flex items-start gap-2.5">
+                    <span className="mt-0.5 min-w-[1.5rem] h-6 px-1.5 rounded-lg bg-[#C8F135]/15 text-[#C8F135] text-xs font-bold font-mono flex items-center justify-center shrink-0">
+                      {numMatch[1]}
+                    </span>
+                    <p className="flex-1 min-w-0">{renderInlineBold(numMatch[2])}</p>
+                  </div>
+                );
+              }
+              const bulletMatch = line.match(/^[-*•]\s+([\s\S]+)$/);
+              if (bulletMatch) {
+                return (
+                  <div key={lIdx} className="flex items-start gap-2.5">
+                    <span className="w-2 h-2 rounded-full bg-[#C8F135] mt-2.5 shrink-0" />
+                    <p className="flex-1 min-w-0">{renderInlineBold(bulletMatch[1])}</p>
+                  </div>
+                );
+              }
+              const isShortHeading =
+                line.endsWith(':') && line.length <= 68 && !line.includes('. ');
+              if (isShortHeading) {
+                return (
+                  <p key={lIdx} className="font-bold text-white">
+                    {renderInlineBold(line)}
+                  </p>
+                );
+              }
+              return <p key={lIdx}>{renderInlineBold(line)}</p>;
+            })}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
 
 export function CoachView({
   profile,
@@ -66,6 +199,7 @@ export function CoachView({
   const [input, setInput] = useState('');
   const [sending, setSending] = useState(false);
   const [error, setError] = useState('');
+  const [memoryOpen, setMemoryOpen] = useState(false);
   const [newFact, setNewFact] = useState('');
   const [newCategory, setNewCategory] = useState<MemoryCategory>('rotina');
   const endRef = useRef<HTMLDivElement | null>(null);
@@ -210,42 +344,55 @@ export function CoachView({
   };
 
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-      {/* Main Conversational Panel */}
-      <div className="lg:col-span-8 bg-[#13171D] rounded-3xl border border-white/5 flex flex-col h-[calc(100vh-190px)] min-h-[520px] max-h-[760px] overflow-hidden">
-        <div className="px-5 py-4 border-b border-white/5 flex items-center justify-between gap-3 flex-wrap">
-          <div>
-            <h1 className="text-lg font-bold inline-flex items-center gap-2">
-              <Sparkles className="w-4 h-4 text-[#C8F135]" /> meushape Coach
+    <div className="flex-1 min-h-0 flex flex-col">
+      {/* Focused Full-Screen Conversation Container */}
+      <div className="flex-1 min-h-0 bg-[#13171D] rounded-3xl border border-white/5 flex flex-col overflow-hidden">
+        <div className="px-4 py-3 border-b border-white/5 flex items-center justify-between gap-2 shrink-0">
+          <div className="min-w-0">
+            <h1 className="text-base sm:text-lg font-bold inline-flex items-center gap-1.5 leading-tight">
+              <Sparkles className="w-4 h-4 text-[#C8F135] shrink-0" />
+              <span className="truncate">Coach IA</span>
             </h1>
-            <p className="text-xs text-[#8E99A8]">Acompanhamento contínuo com memória das suas séries</p>
           </div>
-          {isOnline && sets.length > 0 && (
+
+          <div className="flex items-center gap-2 shrink-0">
+            {isOnline && sets.length > 0 && (
+              <button
+                type="button"
+                onClick={() => handleSend('Analise minhas séries recentes e diga como está minha progressão e se devo ajustar carga ou descanso.')}
+                disabled={sending}
+                className="px-3 py-1.5 rounded-xl bg-[#C8F135]/15 border border-[#C8F135]/30 text-[#C8F135] text-xs font-semibold hover:bg-[#C8F135]/25 transition whitespace-nowrap disabled:opacity-50"
+              >
+                Avaliar séries
+              </button>
+            )}
             <button
               type="button"
-              onClick={() => handleSend('Analise minhas séries recentes e diga como está minha progressão e se devo ajustar carga ou descanso.')}
-              disabled={sending}
-              className="px-3.5 py-2 rounded-xl bg-[#C8F135]/15 border border-[#C8F135]/30 text-[#C8F135] text-xs font-semibold hover:bg-[#C8F135]/25 transition whitespace-nowrap"
+              onClick={() => setMemoryOpen(true)}
+              className="px-3 py-1.5 rounded-xl bg-[#1A1F27] border border-white/10 text-[#CBD3DE] text-xs font-semibold hover:text-white inline-flex items-center gap-1.5 transition whitespace-nowrap"
+              aria-label="Abrir memória da IA"
             >
-              Avaliar minhas séries
+              <Brain className="w-3.5 h-3.5 text-[#C8F135]" />
+              <span>Memória</span>
+              {memories.length > 0 && (
+                <span className="text-[11px] font-mono text-[#C8F135]">{memories.length}</span>
+              )}
             </button>
-          )}
+          </div>
         </div>
 
         {!isOnline && (
-          <div className="px-5 py-3 bg-[#FF8F5E]/15 border-b border-[#FF8F5E]/30 flex items-center gap-2 text-xs text-[#FFD2BE]">
+          <div className="px-4 py-2.5 bg-[#FF8F5E]/15 border-b border-[#FF8F5E]/30 flex items-center gap-2 text-xs text-[#FFD2BE] shrink-0">
             <WifiOff className="w-4 h-4 shrink-0 text-[#FF8F5E]" />
-            <span>
-              Offline agora: continue vendo e registrando suas séries em <strong>Treinos</strong>. Assim que voltar à internet, converse com a IA aqui.
-            </span>
+            <span>Offline: continue registrando suas séries em <strong>Treinos</strong>.</span>
           </div>
         )}
 
-        <div className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-4">
+        <div className="flex-1 min-h-0 overflow-y-auto px-3.5 sm:px-5 py-4 space-y-5">
           {messages.length === 0 && (
             <div className="space-y-4 py-6">
-              <p className="text-sm text-[#CBD3DE] text-center max-w-md mx-auto leading-relaxed">
-                Converse naturalmente para avaliar suas séries, registrar treinos, refeições, peso ou glicemia. O coach consulta seus dados reais e atualiza seu histórico automaticamente.
+              <p className="text-sm sm:text-base text-[#CBD3DE] text-center max-w-md mx-auto leading-relaxed">
+                Converse naturalmente para avaliar suas séries, registrar treinos, refeições, água, peso ou glicemia.
               </p>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 max-w-xl mx-auto">
                 {STARTER_PROMPTS.map((prompt) => (
@@ -254,7 +401,7 @@ export function CoachView({
                     type="button"
                     disabled={!isOnline}
                     onClick={() => handleSend(prompt)}
-                    className="text-left text-xs text-[#CBD3DE] bg-[#1A1F27] hover:bg-[#232A35] border border-white/5 rounded-2xl p-3.5 transition disabled:opacity-50"
+                    className="text-left text-sm text-[#CBD3DE] bg-[#1A1F27] hover:bg-[#232A35] border border-white/5 rounded-2xl p-3.5 leading-snug transition disabled:opacity-50"
                   >
                     "{prompt}"
                   </button>
@@ -266,25 +413,25 @@ export function CoachView({
           {messages.map((m) => (
             <div
               key={m.id}
-              className={`flex flex-col ${m.role === 'user' ? 'items-end' : 'items-start'} gap-1`}
+              className={`flex flex-col ${m.role === 'user' ? 'items-end' : 'items-start'} gap-1.5`}
             >
-              <div
-                className={`max-w-[85%] rounded-2xl px-4 py-3 text-sm leading-relaxed whitespace-pre-wrap ${
-                  m.role === 'user'
-                    ? 'bg-[#C8F135] text-[#090C10] font-medium'
-                    : 'bg-[#1A1F27] text-[#E8EDF4] border border-white/5'
-                }`}
-              >
-                {m.content}
-              </div>
+              {m.role === 'user' ? (
+                <div className="max-w-[88%] sm:max-w-[78%] rounded-2xl rounded-br-md px-4 py-3 text-[15px] sm:text-base leading-relaxed whitespace-pre-wrap bg-[#C8F135] text-[#090C10] font-medium">
+                  {m.content}
+                </div>
+              ) : (
+                <div className="w-full sm:max-w-[88%] rounded-2xl rounded-bl-md px-4 py-4 bg-[#181E26] border border-white/5">
+                  <FormattedCoachMessage content={m.content} />
+                </div>
+              )}
               {m.actionSummary && (
-                <span className="text-[11px] text-[#C8F135] px-1">{m.actionSummary}</span>
+                <span className="text-xs font-medium text-[#C8F135] px-1">{m.actionSummary}</span>
               )}
             </div>
           ))}
 
           {sending && (
-            <div className="flex items-center gap-2 text-xs text-[#9AA4B2]">
+            <div className="flex items-center gap-2 text-sm text-[#9AA4B2] px-1">
               <Loader2 className="w-4 h-4 animate-spin text-[#C8F135]" />
               Analisando seu histórico...
             </div>
@@ -292,103 +439,125 @@ export function CoachView({
           <div ref={endRef} />
         </div>
 
-        {error && <p className="px-5 py-2 text-xs text-[#FF8A8A] border-t border-white/5">{error}</p>}
+        {error && <p className="px-4 py-2 text-xs text-[#FF8A8A] border-t border-white/5 shrink-0">{error}</p>}
 
         <form
           onSubmit={(e) => {
             e.preventDefault();
             handleSend();
           }}
-          className="p-3 sm:p-4 border-t border-white/5 flex items-center gap-2.5 bg-[#0F1318]"
+          className="p-3 border-t border-white/5 flex items-center gap-2 bg-[#0F1318] shrink-0"
         >
           <input
             value={input}
             onChange={(e) => setInput(e.target.value)}
             disabled={!isOnline}
-            placeholder={isOnline ? 'Digite um treino, refeição, peso ou dúvida...' : 'Volte a ficar online para conversar com a IA...'}
+            placeholder={isOnline ? 'Digite um treino, refeição, água ou dúvida...' : 'Volte a ficar online...'}
             maxLength={1500}
-            className="flex-1 bg-[#1A1F27] border border-white/10 rounded-xl px-4 py-2.5 text-sm text-[#F4F6F9] placeholder-[#6F7A88] focus:outline-none focus:border-[#C8F135] disabled:opacity-60"
+            className="flex-1 min-w-0 bg-[#1A1F27] border border-white/10 rounded-xl px-4 py-3 text-sm sm:text-base text-[#F4F6F9] placeholder-[#6F7A88] focus:outline-none focus:border-[#C8F135] disabled:opacity-60"
           />
           <button
             type="submit"
             disabled={sending || !input.trim() || !isOnline}
-            className="w-11 h-11 rounded-xl bg-[#C8F135] text-[#090C10] flex items-center justify-center shrink-0 hover:brightness-105 transition disabled:opacity-50"
+            className="w-12 h-12 rounded-xl bg-[#C8F135] text-[#090C10] flex items-center justify-center shrink-0 hover:brightness-105 transition disabled:opacity-50"
             aria-label="Enviar mensagem"
           >
-            <Send className="w-4 h-4" />
+            <Send className="w-5 h-5" />
           </button>
         </form>
       </div>
 
-      {/* Right Column: Editable Structured AI Memory */}
-      <div className="lg:col-span-4 bg-[#13171D] rounded-3xl p-5 border border-white/5 space-y-4">
-        <div className="space-y-1">
-          <h2 className="text-base font-bold inline-flex items-center gap-2">
-            <Brain className="w-4 h-4 text-[#C8F135]" /> Memória da IA
-          </h2>
-          <p className="text-xs text-[#8E99A8]">
-            Fatos salvos para manter continuidade entre conversas. Você pode corrigir ou remover qualquer item.
-          </p>
-        </div>
-
-        <form onSubmit={handleAddManualMemory} className="space-y-2.5">
-          <select
-            value={newCategory}
-            onChange={(e) => setNewCategory(e.target.value as MemoryCategory)}
-            className="w-full bg-[#1A1F27] border border-white/10 rounded-xl px-3 py-2 text-xs text-[#F4F6F9]"
+      {/* Memory Drawer Modal (opened on demand via header button) */}
+      {memoryOpen && (
+        <div
+          className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4"
+          onClick={() => setMemoryOpen(false)}
+        >
+          <div
+            className="w-full sm:max-w-md bg-[#13171D] rounded-t-3xl sm:rounded-3xl p-5 border border-white/10 space-y-4 max-h-[82dvh] flex flex-col"
+            onClick={(e) => e.stopPropagation()}
           >
-            {(Object.keys(MEMORY_CATEGORY_LABELS) as MemoryCategory[]).map((cat) => (
-              <option key={cat} value={cat}>
-                {MEMORY_CATEGORY_LABELS[cat]}
-              </option>
-            ))}
-          </select>
-          <div className="flex gap-2">
-            <input
-              value={newFact}
-              onChange={(e) => setNewFact(e.target.value)}
-              placeholder="Ex: Evitar desenvolvimento por trás da nuca"
-              maxLength={300}
-              className="flex-1 bg-[#1A1F27] border border-white/10 rounded-xl px-3 py-2 text-xs text-[#F4F6F9] focus:outline-none focus:border-[#C8F135]"
-            />
-            <button
-              type="submit"
-              className="w-9 h-9 rounded-xl bg-[#C8F135] text-[#090C10] flex items-center justify-center shrink-0"
-              aria-label="Adicionar memória"
-            >
-              <Plus className="w-4 h-4" />
-            </button>
-          </div>
-        </form>
-
-        <div className="space-y-2 max-h-[380px] overflow-y-auto pr-1">
-          {memories.length === 0 ? (
-            <p className="text-xs text-[#7D8794] py-4 text-center">
-              Nenhuma memória salva ainda.
-            </p>
-          ) : (
-            memories.map((mem) => (
-              <div
-                key={mem.id}
-                className="bg-[#1A1F27] rounded-xl p-3 border border-white/5 flex items-start justify-between gap-2"
+            <div className="flex items-start justify-between gap-3 shrink-0">
+              <div className="space-y-1">
+                <h2 className="text-lg font-bold inline-flex items-center gap-2">
+                  <Brain className="w-5 h-5 text-[#C8F135]" /> Memória da IA
+                </h2>
+                <p className="text-xs text-[#8E99A8] leading-relaxed">
+                  Fatos salvos para manter continuidade entre conversas. Você pode adicionar ou remover qualquer item.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setMemoryOpen(false)}
+                className="p-2 rounded-xl bg-[#1A1F27] text-[#9AA4B2] hover:text-white shrink-0"
+                aria-label="Fechar memória da IA"
               >
-                <div className="min-w-0">
-                  <p className="text-[10px] font-semibold text-[#C8F135]">{MEMORY_CATEGORY_LABELS[mem.category]}</p>
-                  <p className="text-xs text-[#E2E8F0] leading-relaxed mt-0.5">{mem.fact}</p>
-                </div>
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <form onSubmit={handleAddManualMemory} className="space-y-2.5 shrink-0">
+              <select
+                value={newCategory}
+                onChange={(e) => setNewCategory(e.target.value as MemoryCategory)}
+                className="w-full bg-[#1A1F27] border border-white/10 rounded-xl px-3.5 py-2.5 text-sm text-[#F4F6F9]"
+              >
+                {(Object.keys(MEMORY_CATEGORY_LABELS) as MemoryCategory[]).map((cat) => (
+                  <option key={cat} value={cat}>
+                    {MEMORY_CATEGORY_LABELS[cat]}
+                  </option>
+                ))}
+              </select>
+              <div className="flex gap-2">
+                <input
+                  value={newFact}
+                  onChange={(e) => setNewFact(e.target.value)}
+                  placeholder="Ex: Evitar desenvolvimento por trás da nuca"
+                  maxLength={300}
+                  className="flex-1 min-w-0 bg-[#1A1F27] border border-white/10 rounded-xl px-3.5 py-2.5 text-sm text-[#F4F6F9] focus:outline-none focus:border-[#C8F135]"
+                />
                 <button
-                  type="button"
-                  onClick={() => onDeleteMemory(mem.id)}
-                  className="p-1 text-[#7D8794] hover:text-[#FF5C5C] shrink-0"
-                  aria-label="Remover memória"
+                  type="submit"
+                  className="w-11 h-11 rounded-xl bg-[#C8F135] text-[#090C10] flex items-center justify-center shrink-0"
+                  aria-label="Adicionar memória"
                 >
-                  <Trash2 className="w-3.5 h-3.5" />
+                  <Plus className="w-5 h-5" />
                 </button>
               </div>
-            ))
-          )}
+            </form>
+
+            <div className="space-y-2.5 overflow-y-auto pr-1 pb-safe">
+              {memories.length === 0 ? (
+                <p className="text-sm text-[#7D8794] py-6 text-center">
+                  Nenhuma memória salva ainda.
+                </p>
+              ) : (
+                memories.map((mem) => (
+                  <div
+                    key={mem.id}
+                    className="bg-[#1A1F27] rounded-2xl p-3.5 border border-white/5 flex items-start justify-between gap-2.5"
+                  >
+                    <div className="min-w-0">
+                      <p className="text-xs font-semibold text-[#C8F135]">
+                        {MEMORY_CATEGORY_LABELS[mem.category]}
+                      </p>
+                      <p className="text-sm text-[#E2E8F0] leading-relaxed mt-1">{mem.fact}</p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => onDeleteMemory(mem.id)}
+                      className="p-1.5 text-[#7D8794] hover:text-[#FF5C5C] shrink-0"
+                      aria-label="Remover memória"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </button>
+                  </div>
+                ))
+              )}
+            </div>
+          </div>
         </div>
-      </div>
+      )}
     </div>
   );
 }

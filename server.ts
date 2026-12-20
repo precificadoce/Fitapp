@@ -312,7 +312,12 @@ REGRAS FUNDAMENTAIS:
    - Se for treino realizado: type = "workout", title, muscleGroups, durationMin, estimatedKcal.
    - Se for glicemia: type = "glucose", glucoseMgDl, glucoseContext ("jejum"|"pre_refeicao"|"pos_refeicao"|"pre_treino"|"pos_treino"|"dormir"|"outro"), carbsG opcional.
    - Se não houver registro numérico/factual claro: type = "none".
-5. Se a mensagem revelar uma informação duradoura relevante (lesão, preferência alimentar, pausa de treino, rotina, objetivo novo, diabetes), preencha "newMemory" ({ category, fact }). Caso contrário, omita ou use string vazia.
+5. FORMATAÇÃO OBRIGATÓRIA DA RESPOSTA ("reply"):
+   - NUNCA escreva um bloco único e denso de texto corrido.
+   - Use parágrafos curtos (2 a 3 frases) sempre separados por linha em branco (\n\n).
+   - Quando listar pontos, dicas ou ajustes, coloque cada item em sua própria linha usando listas numeradas (1. ..., 2. ..., 3. ...) ou marcadores (- ...), com uma linha em branco entre a introdução e a lista.
+   - Use **negrito** apenas em termos curtos ou títulos de seção (ex: **Pontos de atenção:**).
+6. Se a mensagem revelar uma informação duradoura relevante (lesão, preferência alimentar, pausa de treino, rotina, objetivo novo, diabetes), preencha "newMemory" ({ category, fact }). Caso contrário, omita ou use string vazia.
 ${DIABETES_SAFETY_SYSTEM}`;
 
     const prompt = `CONTEXTO REAL ATUAL DO USUÁRIO:

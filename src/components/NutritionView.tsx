@@ -222,7 +222,7 @@ export function NutritionView({
                   {targetKcal} <span className="text-xs font-normal text-[#7D8794]">kcal</span>
                 </p>
               </div>
-              <p className="text-[11px] text-[#7D8794]">
+              <p className="text-xs text-[#7D8794]">
                 Média 7 dias: <span className="font-mono tabular-nums text-[#CBD3DE]">{weeklyTotals.avgCal} kcal</span> ·{' '}
                 <span className="font-mono tabular-nums text-[#CBD3DE]">{weeklyTotals.avgProt}g prot</span>
               </p>
@@ -230,7 +230,7 @@ export function NutritionView({
 
             <ProgressRing value={totals.cal} max={targetKcal} size={126} strokeWidth={11} color="#FF8F5E">
               <span className="text-2xl font-extrabold font-mono tabular-nums leading-none">{kcalLeft}</span>
-              <span className="text-[10px] text-[#8E99A8] mt-1">kcal restantes</span>
+              <span className="text-xs text-[#8E99A8] mt-1">kcal restantes</span>
             </ProgressRing>
           </div>
 
@@ -243,7 +243,7 @@ export function NutritionView({
               const rem = Math.max(0, m.max - m.val);
               return (
                 <div key={m.label} className="space-y-1.5">
-                  <p className="text-[11px] text-[#9AA4B2] truncate">{m.label}</p>
+                  <p className="text-xs text-[#9AA4B2] truncate">{m.label}</p>
                   <div className="h-1.5 rounded-full bg-white/10 overflow-hidden">
                     <div
                       className="h-full rounded-full"
@@ -253,7 +253,7 @@ export function NutritionView({
                       }}
                     />
                   </div>
-                  <p className="text-[11px] font-mono tabular-nums text-[#CBD3DE]">{rem}g restam</p>
+                  <p className="text-xs font-mono tabular-nums text-[#CBD3DE]">{rem}g restam</p>
                 </div>
               );
             })}
@@ -272,7 +272,7 @@ export function NutritionView({
                   key={mt}
                   type="button"
                   onClick={() => setMealType(mt)}
-                  className={`px-2.5 py-1.5 rounded-lg text-[11px] font-semibold whitespace-nowrap text-center transition ${
+                  className={`px-2.5 py-2 rounded-lg text-xs font-semibold whitespace-nowrap text-center transition ${
                     mealType === mt ? 'bg-[#FF8F5E] text-[#090C10]' : 'text-[#8E99A8] hover:text-white'
                   }`}
                 >
@@ -330,7 +330,7 @@ export function NutritionView({
             <div className="bg-[#1A1F27] rounded-2xl p-4 border border-[#FF8F5E]/30 space-y-3">
               <div className="flex items-start justify-between gap-3">
                 <div className="flex-1">
-                  <label className="text-[11px] text-[#8E99A8]">Título da refeição</label>
+                  <label className="text-xs text-[#8E99A8]">Título da refeição</label>
                   <input className={inputCls} value={editTitle} onChange={(e) => setEditTitle(e.target.value)} />
                 </div>
                 <button
@@ -351,7 +351,7 @@ export function NutritionView({
                   { label: 'Gordura (g)', val: editFats, set: setEditFats },
                 ].map((f) => (
                   <div key={f.label}>
-                    <label className="text-[10px] text-[#8E99A8]">{f.label}</label>
+                    <label className="text-xs text-[#8E99A8]">{f.label}</label>
                     <input
                       type="number"
                       min={0}
@@ -363,7 +363,7 @@ export function NutritionView({
                 ))}
               </div>
 
-              <p className="text-[11px] text-[#9AA4B2] flex items-start gap-1.5 leading-relaxed">
+              <p className="text-xs text-[#9AA4B2] flex items-start gap-1.5 leading-relaxed">
                 <Info className="w-3.5 h-3.5 text-[#FF8F5E] shrink-0 mt-0.5" />
                 <span>{draft.estimationNote}</span>
               </p>
@@ -397,7 +397,7 @@ export function NutritionView({
             </div>
             <div className="min-w-0">
               <h2 className="text-base font-bold leading-tight">Hidratação</h2>
-              <p className="text-[11px] text-[#8E99A8] mt-0.5">
+              <p className="text-xs text-[#8E99A8] mt-0.5">
                 {waterLeftMl > 0
                   ? `Faltam ${formatWaterMl(waterLeftMl)} para a meta diária`
                   : 'Meta de água atingida hoje!'}
@@ -453,7 +453,7 @@ export function NutritionView({
                   {formatWaterMl(dayWaterMl)}{' '}
                   <span className="text-xs font-normal text-[#7D8794]">/ {formatWaterMl(waterGoalMl)}</span>
                 </p>
-                <p className="text-[10px] text-[#38BDF8] group-hover:underline mt-0.5">
+                <p className="text-xs text-[#38BDF8] group-hover:underline mt-0.5">
                   {waterPct}% · editar meta
                 </p>
               </button>
@@ -550,7 +550,7 @@ export function NutritionView({
                   <div className="flex-1 min-w-0 space-y-1.5">
                     <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0">
-                        <p className="text-[11px] text-[#FF8F5E] font-medium">
+                        <p className="text-xs text-[#FF8F5E] font-medium">
                           {MEAL_TYPE_LABELS[m.mealType]} {m.isEstimated ? '· Estimado' : '· Ajustado'}
                         </p>
                         <h4 className="text-sm font-bold truncate">{m.title}</h4>

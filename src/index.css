@@ -12,6 +12,16 @@
 }
 
 @layer base {
+  html {
+    font-size: 16.5px;
+  }
+
+  @media (max-width: 1023px) {
+    html {
+      font-size: 17.5px;
+    }
+  }
+
   html,
   body {
     background-color: #090C10;
@@ -34,7 +44,7 @@
 
 @layer utilities {
   .pt-safe {
-    padding-top: max(1rem, env(safe-area-inset-top, 0px));
+    padding-top: max(2.4rem, calc(env(safe-area-inset-top, 0px) + 0.5rem));
   }
 
   .pb-safe {
@@ -42,7 +52,7 @@
   }
 
   .pt-safe-screen {
-    padding-top: calc(env(safe-area-inset-top, 0px) + 1.5rem);
+    padding-top: max(2.75rem, calc(env(safe-area-inset-top, 0px) + 1.25rem));
   }
 
   .pb-safe-screen {
