@@ -57,11 +57,11 @@ jobs:
         run: |
           if [ -n "$GOOGLE_SERVICES_JSON_BASE64" ]; then
             echo "google_auth=true" >> "$GITHUB_OUTPUT"
-            npm install --no-save --legacy-peer-deps @capacitor/core@7 @capacitor/cli@7 @capacitor/android@7 @capacitor-firebase/authentication@7
+            npm install --legacy-peer-deps @capacitor/core@7 @capacitor/cli@7 @capacitor/android@7 @capacitor-firebase/authentication@7
           else
             echo "google_auth=false" >> "$GITHUB_OUTPUT"
             echo "::warning::Secret GOOGLE_SERVICES_JSON_BASE64 ausente. O APK será gerado com modo offline pronto, mas sem login Google nativo. Veja GITHUB_ANDROID_SETUP.md."
-            npm install --no-save --legacy-peer-deps @capacitor/core@7 @capacitor/cli@7 @capacitor/android@7
+            npm install --legacy-peer-deps @capacitor/core@7 @capacitor/cli@7 @capacitor/android@7
           fi
           npx cap add android
 
@@ -80,6 +80,8 @@ jobs:
           fi
 
           npx cap sync android
+          echo "=== Plugins nativos registrados no APK ==="
+          cat android/app/src/main/assets/capacitor.plugins.json || true
 
       - name: Apply meushape launcher icons (all densities + adaptive)
         run: |

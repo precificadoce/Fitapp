@@ -23,6 +23,9 @@ interface NativeFirebaseAuthPlugin {
 interface CapacitorWindow extends Window {
   Capacitor?: {
     isNativePlatform?: () => boolean;
+    isPluginAvailable?: (name: string) => boolean;
+    nativePromise?: <T = unknown>(pluginName: string, methodName: string, options?: Record<string, unknown>) => Promise<T>;
+    registerPlugin?: <T = unknown>(pluginName: string) => T;
     Plugins?: {
       FirebaseAuthentication?: NativeFirebaseAuthPlugin;
     };
@@ -37,26 +40,64 @@ export function isCapacitorNative(): boolean {
 
 export function getNativeFirebaseAuthPlugin(): NativeFirebaseAuthPlugin | null {
   if (typeof window === 'undefined') return null;
-  const plugin = (window as CapacitorWindow).Capacitor?.Plugins?.FirebaseAuthentication;
-  if (plugin && typeof plugin.signInWithGoogle === 'function') {
-    return plugin;
+  const cap = (window as CapacitorWindow).Capacitor;
+  if (!cap) return null;
+
+  const direct = cap.Plugins?.FirebaseAuthentication;
+  if (direct && typeof direct.signInWithGoogle === 'function') {
+    return direct;
   }
+
+  if (typeof cap.nativePromise === 'function' && cap.isPluginAvailable?.('FirebaseAuthentication')) {
+    return {
+      signInWithGoogle: (options) =>
+        cap.nativePromise!<NativeGoogleSignInResult>('FirebaseAuthentication', 'signInWithGoogle', options ?? {}),
+      signOut: () =>
+        cap.nativePromise!<void>('FirebaseAuthentication', 'signOut', {}),
+    };
+  }
+
+  if (typeof cap.registerPlugin === 'function') {
+    try {
+      const registered = cap.registerPlugin<NativeFirebaseAuthPlugin>('FirebaseAuthentication');
+      if (registered && typeof registered.signInWithGoogle === 'function') {
+        return registered;
+      }
+    } catch {
+      // Ignore registration failure
+    }
+  }
+
   return null;
 }
 
 export function hasNativeGoogleSignIn(): boolean {
-  return isCapacitorNative() && getNativeFirebaseAuthPlugin() !== null;
+  if (!isCapacitorNative()) return false;
+  const cap = (window as CapacitorWindow).Capacitor;
+  if (cap?.isPluginAvailable?.('FirebaseAuthentication')) return true;
+  if (cap?.Plugins?.FirebaseAuthentication != null) return true;
+  return false;
 }
 
 export async function signInWithNativeGoogle(): Promise<void> {
+  const cap = (window as CapacitorWindow).Capacitor;
+  let result: NativeGoogleSignInResult | null = null;
+
   const plugin = getNativeFirebaseAuthPlugin();
-  if (!plugin) {
+  if (plugin) {
+    result = await plugin.signInWithGoogle({ skipNativeAuth: true });
+  } else if (typeof cap?.nativePromise === 'function') {
+    result = await cap.nativePromise<NativeGoogleSignInResult>(
+      'FirebaseAuthentication',
+      'signInWithGoogle',
+      { skipNativeAuth: true },
+    );
+  } else {
     const err = new Error('Plugin nativo de login Google não encontrado neste APK.') as Error & { code?: string };
     err.code = 'native/plugin-missing';
     throw err;
   }
 
-  const result = await plugin.signInWithGoogle({ skipNativeAuth: true });
   const idToken = result?.credential?.idToken;
   if (!idToken) {
     const err = new Error('Google não retornou token de autenticação. Verifique SHA-1 e Web Client ID no Firebase.') as Error & {

@@ -31,10 +31,10 @@ function formatAuthError(
   const code = (err as { code?: string })?.code || '';
   const rawMsg = err instanceof Error ? err.message : String(err || '');
 
-  if (code === 'native/plugin-missing' || (nativeApp && !nativePluginReady)) {
+  if (code === 'native/plugin-missing' || rawMsg.toLowerCase().includes('not implemented')) {
     return {
       message:
-        'Para entrar com Google dentro do APK, configure o Secret GOOGLE_SERVICES_JSON_BASE64 no GitHub (com SHA-1 no Firebase) e gere um novo APK. Enquanto isso, use o modo offline abaixo.',
+        'Plugin Google nativo não foi registrado neste APK. Reenvie a última atualização do GitHub e gere um novo build no Actions (verifique o log "Plugins nativos registrados no APK").',
       canTryRedirect: false,
     };
   }
