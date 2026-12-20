@@ -278,6 +278,21 @@
         "isActive": {
           "type": "boolean"
         },
+        "durationWeeks": {
+          "type": "number"
+        },
+        "phaseOrder": {
+          "type": "number"
+        },
+        "startDate": {
+          "type": "string",
+          "maxLength": 16,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        },
+        "planStatus": {
+          "type": "string",
+          "enum": ["active", "upcoming", "completed"]
+        },
         "createdAt": {
           "type": "string",
           "format": "date-time"

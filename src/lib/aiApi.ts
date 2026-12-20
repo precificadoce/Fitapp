@@ -25,13 +25,24 @@ export interface NutritionEstimateResult {
 export interface TrainerProgramResult {
   name: string;
   splitType: string;
+  durationWeeks?: number;
+  phaseOrder?: number;
   summary: string;
   scheduleText: string;
   deloadNote: string;
 }
 
+export interface DetectedWorkoutSet {
+  exerciseName: string;
+  muscleGroup: string;
+  weightKg: number;
+  reps: number;
+  rpe?: number;
+  toFailure?: boolean;
+}
+
 export interface ChatDetectedAction {
-  type: 'none' | 'weight' | 'meal' | 'workout' | 'glucose' | 'water';
+  type: 'none' | 'weight' | 'meal' | 'workout' | 'sets' | 'glucose' | 'water';
   weightKg?: number;
   waterMl?: number;
   title?: string;
@@ -43,6 +54,7 @@ export interface ChatDetectedAction {
   muscleGroups?: string;
   durationMin?: number;
   estimatedKcal?: number;
+  sets?: DetectedWorkoutSet[];
   glucoseMgDl?: number;
   glucoseContext?: GlucoseLog['context'];
 }
@@ -133,11 +145,27 @@ export function generateTrainerProgram(
   profile: UserProfile,
   splitType: string,
   breakNote: string,
+  durationWeeks: number = 12,
 ): Promise<TrainerProgramResult> {
   return postJson<TrainerProgramResult>('/api/ai/trainer-program', {
     profile,
     splitType,
     breakNote,
+    durationWeeks,
+    mode: 'single',
+  });
+}
+
+export function generateAnnualTrainerPlan(
+  profile: UserProfile,
+  splitType: string,
+  breakNote: string,
+): Promise<{ phases: TrainerProgramResult[] }> {
+  return postJson<{ phases: TrainerProgramResult[] }>('/api/ai/trainer-program', {
+    profile,
+    splitType,
+    breakNote,
+    mode: 'annual',
   });
 }
 

@@ -24,6 +24,8 @@ import {
   deleteWorkoutSet,
   listWorkoutPlans,
   addWorkoutPlan,
+  updateWorkoutPlan,
+  activateWorkoutPlan,
   deleteWorkoutPlan,
   listMeals,
   addMeal,
@@ -662,6 +664,37 @@ function FittrackApp() {
     }
   };
 
+  const handleUpdatePlan = async (
+    id: string,
+    patch: Partial<Pick<WorkoutPlan, 'durationWeeks' | 'phaseOrder' | 'startDate' | 'planStatus' | 'isActive'>>,
+  ) => {
+    setPlans((prev) => prev.map((p) => (p.id === id ? { ...p, ...patch } : p)));
+    if (canUseCloud && !id.startsWith('local_')) {
+      await updateWorkoutPlan(uid, id, patch);
+      setPlans(await listWorkoutPlans(uid));
+    }
+  };
+
+  const handleActivatePlan = async (id: string) => {
+    const today = getTodayIso();
+    const snapshot = plans;
+    setPlans((prev) =>
+      prev.map((p) => {
+        if (p.id === id) {
+          return { ...p, isActive: true, planStatus: 'active', startDate: today };
+        }
+        if (p.isActive || p.planStatus === 'active') {
+          return { ...p, isActive: false, planStatus: 'upcoming' };
+        }
+        return p;
+      }),
+    );
+    if (canUseCloud && !id.startsWith('local_')) {
+      await activateWorkoutPlan(uid, id, snapshot, today);
+      setPlans(await listWorkoutPlans(uid));
+    }
+  };
+
   const navItems: Array<{ id: AppTab; label: string; icon: typeof Home }> = [
     { id: 'home', label: 'Início', icon: Home },
     { id: 'workouts', label: 'Treinos', icon: Dumbbell },
@@ -819,6 +852,8 @@ function FittrackApp() {
             <DashboardView
               profile={profile}
               workouts={workouts}
+              sets={sets}
+              plans={plans}
               meals={meals}
               waterLogs={waterLogs}
               bodyLogs={bodyLogs}
@@ -860,7 +895,7 @@ function FittrackApp() {
               }}
               onAddPlan={async (input) => {
                 if (!canUseCloud) {
-                  const id = `local_p_${Date.now()}`;
+                  const id = `local_p_${Date.now()}_${Math.random().toString(36).slice(2, 5)}`;
                   setPlans((prev) => [{ id, ownerId: uid, ...input }, ...prev]);
                   return id;
                 }
@@ -868,6 +903,8 @@ function FittrackApp() {
                 setPlans(await listWorkoutPlans(uid));
                 return id;
               }}
+              onUpdatePlan={handleUpdatePlan}
+              onActivatePlan={handleActivatePlan}
               onDeletePlan={async (id) => {
                 setPlans((prev) => prev.filter((p) => p.id !== id));
                 if (canUseCloud && !id.startsWith('local_')) {
@@ -917,6 +954,7 @@ function FittrackApp() {
               memories={memories}
               workouts={workouts}
               sets={sets}
+              plans={plans}
               meals={meals}
               waterLogs={waterLogs}
               bodyLogs={bodyLogs}
@@ -959,6 +997,7 @@ function FittrackApp() {
               }}
               onAddWater={handleAddWater}
               onAddWorkout={handleAddWorkout}
+              onAddSet={handleAddSet}
               onAddBodyLog={handleAddBodyLog}
               onAddGlucoseLog={async (input) => {
                 if (!canUseCloud) {
@@ -978,6 +1017,7 @@ function FittrackApp() {
               profile={profile}
               workouts={workouts}
               sets={sets}
+              plans={plans}
               bodyLogs={bodyLogs}
               onAddBodyLog={handleAddBodyLog}
               onDeleteBodyLog={async (id) => {

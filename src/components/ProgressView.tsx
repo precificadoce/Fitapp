@@ -1,13 +1,15 @@
 import React, { useState, useMemo } from 'react';
-import { Dumbbell, Clock, Flame, Layers, Plus, Trash2, Loader2 } from 'lucide-react';
-import type { BodyLog, UserProfile, WorkoutSession, WorkoutSet } from '../types';
+import { Dumbbell, Clock, Flame, Layers, Plus, Trash2, Loader2, Calendar } from 'lucide-react';
+import type { BodyLog, UserProfile, WorkoutPlan, WorkoutSession, WorkoutSet } from '../types';
 import { getTodayIso } from '../types';
+import { buildPlanTimeline } from '../lib/planUtils';
 import { AreaLineChart, MuscleDonutChart } from './Charts';
 
 interface ProgressViewProps {
   profile: UserProfile;
   workouts: WorkoutSession[];
   sets: WorkoutSet[];
+  plans: WorkoutPlan[];
   bodyLogs: BodyLog[];
   onAddBodyLog: (input: Omit<BodyLog, 'id' | 'ownerId' | 'createdAt'>) => Promise<string>;
   onDeleteBodyLog: (id: string) => Promise<void>;
@@ -19,6 +21,7 @@ export function ProgressView({
   profile,
   workouts,
   sets,
+  plans,
   bodyLogs,
   onAddBodyLog,
   onDeleteBodyLog,
@@ -37,6 +40,10 @@ export function ProgressView({
   const completedWorkouts = workouts.filter((w) => w.status === 'completed');
   const totalMinutes = completedWorkouts.reduce((s, w) => s + w.durationMin, 0);
   const totalKcal = completedWorkouts.reduce((s, w) => s + (w.estimatedKcal || 300), 0);
+  const planTimeline = useMemo(
+    () => buildPlanTimeline(plans, sets, workouts, getTodayIso()),
+    [plans, sets, workouts],
+  );
 
   const muscleSlices = useMemo(() => {
     const counts = new Map<string, number>();
@@ -130,6 +137,63 @@ export function ProgressView({
           );
         })}
       </div>
+
+      {/* Training Cycle / Annual Plan Progress */}
+      {planTimeline.items.length > 0 && (
+        <div className="bg-[#13171D] rounded-3xl p-5 sm:p-6 border border-white/5 space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-base font-bold inline-flex items-center gap-2">
+              <Calendar className="w-4 h-4 text-[#C8F135]" />
+              Ciclo de treinamento
+            </h2>
+            <span className="text-xs font-mono text-[#C8F135]">
+              {planTimeline.totalWeeks} semanas planejadas
+            </span>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+            {planTimeline.items.map((item) => {
+              const isAct = item.status === 'active';
+              const isDone = item.status === 'completed';
+              return (
+                <div
+                  key={item.plan.id}
+                  className={`rounded-2xl p-4 border space-y-2 ${
+                    isAct
+                      ? 'bg-[#C8F135]/10 border-[#C8F135]/40'
+                      : 'bg-[#1A1F27] border-white/5'
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-2 text-xs">
+                    <span
+                      className={`font-bold ${
+                        isAct ? 'text-[#C8F135]' : isDone ? 'text-[#8E99A8]' : 'text-[#FF8F5E]'
+                      }`}
+                    >
+                      {isAct ? 'Atual' : isDone ? 'Concluído' : 'Próximo'}
+                    </span>
+                    <span className="font-mono text-[#8E99A8]">
+                      Sem. {item.startWeek}–{item.endWeek}
+                    </span>
+                  </div>
+                  <p className="text-sm font-bold leading-snug line-clamp-2">{item.plan.name}</p>
+                  <p className="text-xs text-[#9AA4B2]">
+                    {isAct && item.currentWeek
+                      ? `Semana ${item.currentWeek}/${item.durationWeeks} · ${item.setsCount} séries`
+                      : `${item.durationWeeks} semanas · Div. ${item.plan.splitType}`}
+                  </p>
+                  <div className="h-1.5 rounded-full bg-white/10 overflow-hidden">
+                    <div
+                      className={`h-full rounded-full ${isAct ? 'bg-[#C8F135]' : isDone ? 'bg-[#8E99A8]' : 'bg-white/15'}`}
+                      style={{ width: `${item.progressPct}%` }}
+                    />
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
         <div className="lg:col-span-7 space-y-5">

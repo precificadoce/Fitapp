@@ -11,10 +11,16 @@ import {
   Calendar,
   WifiOff,
   MessageSquare,
+  ChevronDown,
+  ChevronUp,
+  Play,
+  CheckCircle2,
+  Layers,
 } from 'lucide-react';
 import type { UserProfile, WorkoutPlan, WorkoutSession, WorkoutSet } from '../types';
 import { getTodayIso, IMAGES } from '../types';
-import { analyzeWorkoutsWithAi, generateTrainerProgram } from '../lib/aiApi';
+import { analyzeWorkoutsWithAi, generateAnnualTrainerPlan, generateTrainerProgram } from '../lib/aiApi';
+import { buildPlanTimeline, formatShortDate, parseScheduleSections, type PlanTimelineItem } from '../lib/planUtils';
 import { AreaLineChart, MuscleAnatomySvg } from './Charts';
 
 interface WorkoutsViewProps {
@@ -30,6 +36,11 @@ interface WorkoutsViewProps {
   onAddSet: (input: Omit<WorkoutSet, 'id' | 'ownerId' | 'createdAt'>) => Promise<string>;
   onDeleteSet: (id: string) => Promise<void>;
   onAddPlan: (input: Omit<WorkoutPlan, 'id' | 'ownerId' | 'createdAt' | 'updatedAt'>) => Promise<string>;
+  onUpdatePlan: (
+    id: string,
+    patch: Partial<Pick<WorkoutPlan, 'durationWeeks' | 'phaseOrder' | 'startDate' | 'planStatus' | 'isActive'>>,
+  ) => Promise<void>;
+  onActivatePlan: (id: string) => Promise<void>;
   onDeletePlan: (id: string) => Promise<void>;
 }
 
@@ -49,9 +60,11 @@ export function WorkoutsView({
   onAddSet,
   onDeleteSet,
   onAddPlan,
+  onUpdatePlan,
+  onActivatePlan,
   onDeletePlan,
 }: WorkoutsViewProps) {
-  const [subTab, setSubTab] = useState<'logger' | 'history' | 'programs'>('logger');
+  const [subTab, setSubTab] = useState<'logger' | 'history' | 'programs'>('programs');
 
   // Exercise Set Logger state (matches Screenshot 2 "Barbell Bench Press" view!)
   const [exerciseName, setExerciseName] = useState('Supino reto');
@@ -77,11 +90,17 @@ export function WorkoutsView({
   const [analysisError, setAnalysisError] = useState('');
 
   const [splitType, setSplitType] = useState(profile.activeSplit || 'ABC');
+  const [planMode, setPlanMode] = useState<'single' | 'annual'>('annual');
+  const [durationWeeks, setDurationWeeks] = useState(12);
   const [breakNote, setBreakNote] = useState('');
   const [generatingPlan, setGeneratingPlan] = useState(false);
   const [planError, setPlanError] = useState('');
+  const [expandedPlans, setExpandedPlans] = useState<Record<string, boolean>>({});
+  const [editingPlanWeeksId, setEditingPlanWeeksId] = useState<string | null>(null);
+  const [planWeeksDraft, setPlanWeeksDraft] = useState(12);
 
   const today = getTodayIso();
+  const timeline = useMemo(() => buildPlanTimeline(plans, sets, workouts, today), [plans, sets, workouts, today]);
   const setsForExercise = useMemo(
     () =>
       sets
@@ -179,22 +198,253 @@ export function WorkoutsView({
     setGeneratingPlan(true);
     setPlanError('');
     try {
-      const res = await generateTrainerProgram(profile, splitType, breakNote);
-      await onAddPlan({
-        name: res.name || `Programa ${splitType}`,
-        splitType: res.splitType || splitType,
-        goal: profile.goal,
-        summary: res.summary,
-        scheduleText: res.scheduleText,
-        deloadNote: res.deloadNote,
-        isActive: true,
-      });
+      if (planMode === 'annual') {
+        const res = await generateAnnualTrainerPlan(profile, splitType, breakNote);
+        const phases = Array.isArray(res.phases) ? res.phases : [];
+        if (phases.length === 0) {
+          throw new Error('A IA não retornou as fases do plano anual. Tente novamente.');
+        }
+        const baseOrder = plans.reduce((max, p) => Math.max(max, p.phaseOrder || 0), 0);
+        const hasActive = Boolean(timeline.active);
+        for (let i = 0; i < phases.length; i++) {
+          const ph = phases[i];
+          const makeActive = !hasActive && i === 0;
+          await onAddPlan({
+            name: ph.name || `Fase ${i + 1} — ${splitType}`,
+            splitType: ph.splitType || splitType,
+            goal: profile.goal,
+            summary: ph.summary,
+            scheduleText: ph.scheduleText,
+            deloadNote: ph.deloadNote,
+            durationWeeks: Math.max(2, Math.min(52, Math.round(ph.durationWeeks || 12))),
+            phaseOrder: baseOrder + (ph.phaseOrder || i + 1),
+            startDate: makeActive ? today : undefined,
+            planStatus: makeActive ? 'active' : 'upcoming',
+            isActive: makeActive,
+          });
+        }
+      } else {
+        const res = await generateTrainerProgram(profile, splitType, breakNote, durationWeeks);
+        const nextOrder = plans.reduce((max, p) => Math.max(max, p.phaseOrder || 0), 0) + 1;
+        const makeActive = !timeline.active;
+        await onAddPlan({
+          name: res.name || `Programa ${splitType}`,
+          splitType: res.splitType || splitType,
+          goal: profile.goal,
+          summary: res.summary,
+          scheduleText: res.scheduleText,
+          deloadNote: res.deloadNote,
+          durationWeeks: Math.max(1, Math.min(104, Math.round(res.durationWeeks || durationWeeks))),
+          phaseOrder: nextOrder,
+          startDate: makeActive ? today : undefined,
+          planStatus: makeActive ? 'active' : 'upcoming',
+          isActive: makeActive,
+        });
+      }
       setBreakNote('');
     } catch (err) {
       setPlanError(err instanceof Error ? err.message : 'Erro ao gerar programa.');
     } finally {
       setGeneratingPlan(false);
     }
+  };
+
+  const toggleExpandPlan = (id: string, defaultOpen: boolean) => {
+    setExpandedPlans((prev) => {
+      const current = prev[id] !== undefined ? prev[id] : defaultOpen;
+      return { ...prev, [id]: !current };
+    });
+  };
+
+  const renderPlanCard = (item: PlanTimelineItem, defaultExpanded: boolean) => {
+    const { plan: p, status, phaseNumber, durationWeeks: wks, startWeek, endWeek, currentWeek, progressPct, setsCount, workoutsCount } = item;
+    const isExpanded = expandedPlans[p.id] !== undefined ? expandedPlans[p.id] : defaultExpanded;
+    const sections = parseScheduleSections(p.scheduleText);
+    const isActive = status === 'active';
+    const isCompleted = status === 'completed';
+
+    return (
+      <div
+        key={p.id}
+        className={`bg-[#13171D] rounded-3xl p-5 border space-y-4 ${
+          isActive ? 'border-[#C8F135]/40' : 'border-white/5'
+        }`}
+      >
+        <div className="flex items-start justify-between gap-3">
+          <div className="space-y-1 min-w-0">
+            <div className="flex flex-wrap items-center gap-2">
+              <span
+                className={`text-xs font-bold ${
+                  isActive ? 'text-[#C8F135]' : isCompleted ? 'text-[#8E99A8]' : 'text-[#FF8F5E]'
+                }`}
+              >
+                {isActive ? 'EM ANDAMENTO' : isCompleted ? 'CONCLUÍDO' : 'PRÓXIMA FASE'}
+              </span>
+              <span className="text-xs text-[#8E99A8] font-mono">
+                · Fase {phaseNumber} · Sem. {startWeek}–{endWeek} ({wks} sem.)
+              </span>
+            </div>
+            <h4 className="text-lg font-bold leading-snug">{p.name}</h4>
+            <p className="text-xs text-[#9AA4B2]">
+              Divisão {p.splitType}
+              {isActive && p.startDate ? ` · Início ${formatShortDate(p.startDate)}` : ''}
+            </p>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => onDeletePlan(p.id)}
+            className="p-2 text-[#7D8794] hover:text-[#FF5C5C] transition shrink-0"
+            aria-label="Excluir programa"
+          >
+            <Trash2 className="w-4 h-4" />
+          </button>
+        </div>
+
+        {/* Active Week Progress Bar */}
+        {isActive && currentWeek !== null && (
+          <div className="bg-[#1A1F27] rounded-2xl p-3.5 border border-white/5 space-y-2">
+            <div className="flex items-center justify-between gap-2 text-xs">
+              <span className="font-semibold text-[#F4F6F9]">
+                Semana {currentWeek} de {wks}
+              </span>
+              <span className="font-mono text-[#C8F135]">
+                {workoutsCount} treinos · {setsCount} séries
+              </span>
+            </div>
+            <div className="h-2 rounded-full bg-white/10 overflow-hidden">
+              <div
+                className="h-full rounded-full bg-[#C8F135] transition-all duration-300"
+                style={{ width: `${progressPct}%` }}
+              />
+            </div>
+          </div>
+        )}
+
+        {p.summary && <p className="text-sm text-[#CBD3DE] leading-relaxed">{p.summary}</p>}
+
+        {/* Plan Action Controls */}
+        <div className="flex flex-wrap items-center gap-2">
+          {!isActive && (
+            <button
+              type="button"
+              onClick={() => void onActivatePlan(p.id)}
+              className="px-3.5 py-2 rounded-xl bg-[#C8F135] text-[#090C10] text-xs font-bold inline-flex items-center gap-1.5 hover:brightness-105 transition"
+            >
+              <Play className="w-3.5 h-3.5 fill-current" />
+              Ativar agora
+            </button>
+          )}
+          {isActive && (
+            <button
+              type="button"
+              onClick={() => void onUpdatePlan(p.id, { planStatus: 'completed', isActive: false })}
+              className="px-3.5 py-2 rounded-xl bg-[#1A1F27] border border-white/10 text-[#C8F135] text-xs font-semibold inline-flex items-center gap-1.5 hover:bg-[#232A35] transition"
+            >
+              <CheckCircle2 className="w-3.5 h-3.5" />
+              Concluir fase
+            </button>
+          )}
+
+          {editingPlanWeeksId === p.id ? (
+            <div className="inline-flex items-center gap-1.5">
+              <input
+                type="number"
+                min={1}
+                max={104}
+                value={planWeeksDraft}
+                onChange={(e) => setPlanWeeksDraft(Number(e.target.value))}
+                className="w-16 bg-[#1A1F27] border border-[#C8F135]/40 rounded-lg px-2 py-1.5 text-xs font-mono text-white"
+              />
+              <span className="text-xs text-[#8E99A8]">sem.</span>
+              <button
+                type="button"
+                onClick={async () => {
+                  await onUpdatePlan(p.id, { durationWeeks: Math.max(1, Math.min(104, planWeeksDraft || 8)) });
+                  setEditingPlanWeeksId(null);
+                }}
+                className="px-2.5 py-1.5 rounded-lg bg-[#C8F135] text-[#090C10] text-xs font-bold"
+              >
+                OK
+              </button>
+            </div>
+          ) : (
+            <button
+              type="button"
+              onClick={() => {
+                setPlanWeeksDraft(wks);
+                setEditingPlanWeeksId(p.id);
+              }}
+              className="px-3 py-2 rounded-xl bg-[#1A1F27] border border-white/10 text-xs text-[#CBD3DE] hover:text-white transition"
+            >
+              Duração: {wks} sem.
+            </button>
+          )}
+
+          <button
+            type="button"
+            onClick={() => toggleExpandPlan(p.id, defaultExpanded)}
+            className="ml-auto px-3 py-2 rounded-xl bg-[#1A1F27] border border-white/10 text-xs font-semibold text-[#CBD3DE] hover:text-white inline-flex items-center gap-1.5 transition"
+          >
+            {isExpanded ? (
+              <>
+                <ChevronUp className="w-4 h-4" /> Ocultar treinos
+              </>
+            ) : (
+              <>
+                <ChevronDown className="w-4 h-4" /> Ver treinos
+              </>
+            )}
+          </button>
+        </div>
+
+        {/* Organized Day-by-Day Structured Breakdown */}
+        {isExpanded && (
+          <div className="space-y-3 pt-1">
+            {sections.map((sec, sIdx) => (
+              <div
+                key={`${p.id}-sec-${sIdx}`}
+                className={`rounded-2xl p-4 border space-y-2.5 ${
+                  sec.isWorkoutDay
+                    ? 'bg-[#181E26] border-white/10'
+                    : 'bg-[#141920] border-white/5'
+                }`}
+              >
+                <div className="flex items-center gap-2">
+                  {sec.isWorkoutDay && <Dumbbell className="w-4 h-4 text-[#C8F135] shrink-0" />}
+                  <h5 className="text-sm font-bold text-[#F4F6F9] leading-snug">{sec.title}</h5>
+                </div>
+                {sec.intro && (
+                  <p className="text-sm text-[#AEB8C5] leading-relaxed">{sec.intro}</p>
+                )}
+                {sec.items.length > 0 && (
+                  <div className="space-y-2 pt-0.5">
+                    {sec.items.map((ex, eIdx) => (
+                      <div key={eIdx} className="flex items-start gap-2.5 text-sm leading-relaxed">
+                        {ex.num ? (
+                          <span className="mt-0.5 min-w-[1.5rem] h-6 px-1.5 rounded-lg bg-[#C8F135]/15 text-[#C8F135] text-xs font-bold font-mono flex items-center justify-center shrink-0">
+                            {ex.num}
+                          </span>
+                        ) : (
+                          <span className="w-2 h-2 rounded-full bg-[#C8F135] mt-2 shrink-0" />
+                        )}
+                        <span className="text-[#E2E8F0] flex-1 min-w-0">{ex.text}</span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            ))}
+
+            {p.deloadNote && (
+              <p className="text-xs sm:text-sm text-[#FF8F5E] bg-[#FF8F5E]/10 rounded-2xl p-3.5 border border-[#FF8F5E]/20 leading-relaxed">
+                <strong>Deload & segurança:</strong> {p.deloadNote}
+              </p>
+            )}
+          </div>
+        )}
+      </div>
+    );
   };
 
   const inputCls =
@@ -615,7 +865,7 @@ export function WorkoutsView({
         </div>
       )}
 
-      {/* --- SUBTAB 3: AI TRAINER PROGRAMS --- */}
+      {/* --- SUBTAB 3: AI TRAINER PROGRAMS & ANNUAL ROADMAP --- */}
       {subTab === 'programs' && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
           <div className="lg:col-span-5 bg-[#13171D] rounded-3xl p-5 border border-white/5 space-y-4">
@@ -623,10 +873,31 @@ export function WorkoutsView({
               <p className="text-xs font-semibold text-[#C8F135] inline-flex items-center gap-1.5">
                 <Sparkles className="w-3.5 h-3.5" /> Personal Trainer IA
               </p>
-              <h3 className="text-lg font-bold">Montar programa completo</h3>
-              <p className="text-xs text-[#8E99A8]">
-                Respeita seu objetivo, equipamentos, frequência e limitações físicas informadas no perfil.
+              <h3 className="text-lg font-bold">Montar plano estruturado</h3>
+              <p className="text-xs text-[#8E99A8] leading-relaxed">
+                Gere um ciclo anual em fases sequenciais por semanas ou apenas uma fase nova.
               </p>
+            </div>
+
+            <div className="grid grid-cols-2 gap-2 p-1 bg-[#1A1F27] rounded-xl">
+              <button
+                type="button"
+                onClick={() => setPlanMode('annual')}
+                className={`py-2 px-2 rounded-lg text-xs font-bold transition ${
+                  planMode === 'annual' ? 'bg-[#C8F135] text-[#090C10]' : 'text-[#9AA4B2] hover:text-white'
+                }`}
+              >
+                Plano anual (4 fases)
+              </button>
+              <button
+                type="button"
+                onClick={() => setPlanMode('single')}
+                className={`py-2 px-2 rounded-lg text-xs font-bold transition ${
+                  planMode === 'single' ? 'bg-[#C8F135] text-[#090C10]' : 'text-[#9AA4B2] hover:text-white'
+                }`}
+              >
+                Fase única
+              </button>
             </div>
 
             <div className="space-y-2">
@@ -649,12 +920,26 @@ export function WorkoutsView({
               </div>
             </div>
 
+            {planMode === 'single' && (
+              <div className="space-y-1">
+                <label className="text-xs text-[#9AA4B2]">Duração da fase (semanas)</label>
+                <input
+                  type="number"
+                  min={2}
+                  max={52}
+                  className={`${inputCls} font-mono tabular-nums`}
+                  value={durationWeeks}
+                  onChange={(e) => setDurationWeeks(Number(e.target.value))}
+                />
+              </div>
+            )}
+
             <div className="space-y-1">
-              <label className="text-xs text-[#9AA4B2]">Pausa recente ou necessidade de deload (opcional)</label>
+              <label className="text-xs text-[#9AA4B2]">Pausa recente ou observação (opcional)</label>
               <textarea
                 rows={3}
                 className={inputCls}
-                placeholder="Ex: Fiquei 2 semanas sem treinar por viagem e quero retornar com segurança."
+                placeholder="Ex: Foco em hipertrofia sustentável com 3x/semana e deload a cada 6 semanas."
                 value={breakNote}
                 onChange={(e) => setBreakNote(e.target.value)}
                 maxLength={300}
@@ -676,44 +961,63 @@ export function WorkoutsView({
               ) : (
                 <Sparkles className="w-4 h-4" />
               )}
-              {isOnline ? `Gerar programa ${splitType}` : 'Conecte à internet para gerar com IA'}
+              {!isOnline
+                ? 'Conecte à internet para gerar com IA'
+                : generatingPlan
+                  ? 'Montando seu plano...'
+                  : planMode === 'annual'
+                    ? `Gerar plano anual ${splitType}`
+                    : `Gerar fase ${splitType} (${durationWeeks} sem.)`}
             </button>
           </div>
 
-          <div className="lg:col-span-7 space-y-4">
+          <div className="lg:col-span-7 space-y-5">
             {plans.length === 0 ? (
               <div className="bg-[#13171D] rounded-3xl p-8 border border-white/5 text-center space-y-2">
                 <Calendar className="w-7 h-7 text-[#6F7A88] mx-auto" />
-                <p className="text-sm text-[#9AA4B2]">Nenhum programa salvo ainda. Gere uma divisão personalizada ao lado.</p>
+                <p className="text-sm text-[#9AA4B2]">
+                  Nenhum programa salvo ainda. Gere um plano anual em fases ou uma fase única ao lado.
+                </p>
               </div>
             ) : (
-              plans.map((p) => (
-                <div key={p.id} className="bg-[#13171D] rounded-3xl p-5 border border-white/5 space-y-3">
-                  <div className="flex items-start justify-between gap-3">
-                    <div>
-                      <p className="text-xs text-[#C8F135] font-medium">Divisão {p.splitType}</p>
-                      <h4 className="text-lg font-bold">{p.name}</h4>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => onDeletePlan(p.id)}
-                      className="p-2 text-[#7D8794] hover:text-[#FF5C5C] transition"
-                      aria-label="Excluir programa"
-                    >
-                      <Trash2 className="w-4 h-4" />
-                    </button>
+              <>
+                {timeline.totalWeeks > 0 && (
+                  <div className="bg-[#13171D] rounded-2xl p-4 border border-white/5 flex flex-wrap items-center justify-between gap-2 text-xs">
+                    <span className="inline-flex items-center gap-2 font-semibold text-[#F4F6F9]">
+                      <Layers className="w-4 h-4 text-[#C8F135]" />
+                      Ciclo planejado: {timeline.items.length} {timeline.items.length === 1 ? 'fase' : 'fases'}
+                    </span>
+                    <span className="font-mono text-[#C8F135] font-bold">
+                      {timeline.totalWeeks} semanas no total
+                    </span>
                   </div>
-                  {p.summary && <p className="text-xs text-[#CBD3DE] leading-relaxed">{p.summary}</p>}
-                  <pre className="whitespace-pre-wrap font-sans text-xs sm:text-sm text-[#DCE2EA] bg-[#1A1F27] rounded-2xl p-4 border border-white/5 leading-relaxed">
-                    {p.scheduleText}
-                  </pre>
-                  {p.deloadNote && (
-                    <p className="text-xs text-[#FF8F5E] bg-[#FF8F5E]/10 rounded-xl p-3 border border-[#FF8F5E]/20">
-                      <strong>Deload & segurança:</strong> {p.deloadNote}
-                    </p>
-                  )}
-                </div>
-              ))
+                )}
+
+                {timeline.active && (
+                  <div className="space-y-3">
+                    <h3 className="text-sm font-bold text-[#C8F135]">Plano atual</h3>
+                    {renderPlanCard(timeline.active, true)}
+                  </div>
+                )}
+
+                {timeline.upcoming.length > 0 && (
+                  <div className="space-y-3">
+                    <h3 className="text-sm font-bold text-[#FF8F5E]">
+                      Próximos planos na sequência ({timeline.upcoming.length})
+                    </h3>
+                    {timeline.upcoming.map((item) => renderPlanCard(item, false))}
+                  </div>
+                )}
+
+                {timeline.completed.length > 0 && (
+                  <div className="space-y-3">
+                    <h3 className="text-sm font-bold text-[#8E99A8]">
+                      Fases concluídas ({timeline.completed.length})
+                    </h3>
+                    {timeline.completed.map((item) => renderPlanCard(item, false))}
+                  </div>
+                )}
+              </>
             )}
           </div>
         </div>

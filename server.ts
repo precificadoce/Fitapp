@@ -209,18 +209,83 @@ Retorne exclusivamente JSON válido seguindo o schema. Em estimationNote, expliq
   }
 });
 
-// --- 2. AI Personal Trainer Program Generator ---
+// --- 2. AI Personal Trainer Program Generator (Single Phase or Annual Multi-Phase) ---
 app.post('/api/ai/trainer-program', async (req, res) => {
   try {
-    const { profile, splitType, breakNote } = req.body ?? {};
+    const { profile, splitType, breakNote, mode, durationWeeks } = req.body ?? {};
     const ai = getAiClient();
 
+    if (mode === 'annual') {
+      const annualPrompt = `Monte um PLANO ANUAL DE TREINAMENTO (48 a 52 semanas no total) dividido em 4 fases sequenciais em português do Brasil.
+Divisão base solicitada: ${String(splitType || 'ABC')}
+Perfil do atleta: ${JSON.stringify(profile ?? {}).slice(0, 1800)}
+Observação sobre pausa/deload/retorno/diabetes: ${String(breakNote || 'Nenhuma pausa recente').slice(0, 300)}
+
+REGRAS IMPORTANTES:
+- Crie exatamente 4 fases sequenciais (phaseOrder: 1, 2, 3, 4) somando cerca de 48 a 52 semanas (ex: Fase 1 = 12 sem., Fase 2 = 12 sem., Fase 3 = 12 sem., Fase 4 = 16 sem.).
+- Em cada fase, formate "scheduleText" com SEÇÕES SEPARADAS POR LINHA EM BRANCO (\n\n) e CADA EXERCÍCIO EM SUA PRÓPRIA LINHA numerada (1. ..., 2. ..., 3. ...).
+- NÃO use "|" para separar treinos e NÃO junte tudo em um parágrafo só.
+- Exemplo de formato de scheduleText:
+ORGANIZAÇÃO SEMANAL:
+Segunda = Treino A, Quarta = Treino B, Sexta = Treino C.
+
+TREINO A — PEITO, OMBROS E TRÍCEPS:
+1. Supino reto: 3x8-10 reps, descanso 120s (RIR 1-2)
+2. Desenvolvimento com halteres: 3x10-12 reps, descanso 90s
+
+- Respeite totalmente limitações físicas, equipamentos e frequência semanal do perfil.`;
+
+      const interaction = await ai.interactions.create({
+        model: 'gemini-helium',
+        input: annualPrompt,
+        system_instruction:
+          'Você é um treinador de força e periodização esportiva. Priorize segurança articular, progressão sustentável por blocos semanais, controle de fadiga e deload planejado. Responda em português do Brasil.',
+        store: false,
+        response_format: {
+          type: 'text',
+          mime_type: 'application/json',
+          schema: {
+            type: 'object',
+            properties: {
+              phases: {
+                type: 'array',
+                items: {
+                  type: 'object',
+                  properties: {
+                    name: { type: 'string' },
+                    splitType: { type: 'string' },
+                    durationWeeks: { type: 'number' },
+                    phaseOrder: { type: 'number' },
+                    summary: { type: 'string' },
+                    scheduleText: { type: 'string' },
+                    deloadNote: { type: 'string' },
+                  },
+                  required: ['name', 'splitType', 'durationWeeks', 'phaseOrder', 'summary', 'scheduleText', 'deloadNote'],
+                },
+              },
+            },
+            required: ['phases'],
+          },
+        },
+      });
+
+      const parsed = JSON.parse(interaction.output_text?.trim() || '{}');
+      res.json(parsed);
+      return;
+    }
+
+    const weeks = Math.max(2, Math.min(52, Number(durationWeeks) || 12));
     const prompt = `Monte um programa completo de musculação seguro e estruturado em português do Brasil.
 Divisão solicitada: ${String(splitType || 'ABC')}
+Duração prevista da fase: ${weeks} semanas
 Perfil do atleta: ${JSON.stringify(profile ?? {}).slice(0, 1800)}
 Observação sobre pausa/deload/retorno: ${String(breakNote || 'Nenhuma pausa recente').slice(0, 300)}
 
-Inclua: séries, faixa de repetições, descanso sugerido, orientação de progressão de cargas conservadora (evitando saltos excessivos de carga ou volume), respeito total às limitações físicas informadas e recomendação de semana de deload.`;
+REGRAS DE FORMATAÇÃO OBRIGATÓRIAS para "scheduleText":
+- Separe cada bloco (Organização semanal, Aquecimento, Treino A, Treino B, etc.) com uma linha em branco (\n\n).
+- NÃO use "|" para separar treinos e NÃO escreva tudo em um único bloco corrido.
+- Coloque cada exercício em sua própria linha numerada (1. ..., 2. ..., 3. ...) com séries, faixa de repetições, descanso sugerido e RIR/RPE.
+- Respeite totalmente as limitações físicas informadas e inclua recomendação de semana de deload.`;
 
     const interaction = await ai.interactions.create({
       model: 'gemini-helium',
@@ -236,11 +301,12 @@ Inclua: séries, faixa de repetições, descanso sugerido, orientação de progr
           properties: {
             name: { type: 'string' },
             splitType: { type: 'string' },
+            durationWeeks: { type: 'number' },
             summary: { type: 'string' },
             scheduleText: { type: 'string' },
             deloadNote: { type: 'string' },
           },
-          required: ['name', 'splitType', 'summary', 'scheduleText', 'deloadNote'],
+          required: ['name', 'splitType', 'durationWeeks', 'summary', 'scheduleText', 'deloadNote'],
         },
       },
     });
@@ -309,7 +375,8 @@ REGRAS FUNDAMENTAIS:
    - Se for peso corporal: type = "weight", weightKg = número.
    - Se for refeição: type = "meal", mealType ("cafe"|"almoco"|"lanche"|"jantar"|"ceia"|"extra"), title, calories, proteinG, carbsG, fatsG (estimativas aproximadas!).
    - Se for água ingerida: type = "water", waterMl = volume em mililitros a adicionar hoje (ex: "2 copos" ≈ 500, "1 garrafinha" ≈ 500, "1 litro" = 1000).
-   - Se for treino realizado: type = "workout", title, muscleGroups, durationMin, estimatedKcal.
+   - Se for treino realizado (com ou sem séries detalhadas): type = "workout", title, muscleGroups, durationMin, estimatedKcal, e se o usuário citar exercícios/cargas/reps (ex: "supino 80kg x 8, 80kg x 7"), preencha também "sets" (uma entrada por série!).
+   - Se o usuário relatar apenas séries realizadas (ex: "fiz supino reto 3x8 com 80kg RPE 8"): type = "sets", sets = [{ exerciseName, muscleGroup, weightKg, reps, rpe?, toFailure? }].
    - Se for glicemia: type = "glucose", glucoseMgDl, glucoseContext ("jejum"|"pre_refeicao"|"pos_refeicao"|"pre_treino"|"pos_treino"|"dormir"|"outro"), carbsG opcional.
    - Se não houver registro numérico/factual claro: type = "none".
 5. FORMATAÇÃO OBRIGATÓRIA DA RESPOSTA ("reply"):
@@ -348,7 +415,7 @@ NOVA MENSAGEM DO USUÁRIO:
             detectedAction: {
               type: 'object',
               properties: {
-                type: { type: 'string', enum: ['none', 'weight', 'meal', 'workout', 'glucose', 'water'] },
+                type: { type: 'string', enum: ['none', 'weight', 'meal', 'workout', 'sets', 'glucose', 'water'] },
                 weightKg: { type: 'number' },
                 waterMl: { type: 'number' },
                 title: { type: 'string' },
@@ -360,6 +427,21 @@ NOVA MENSAGEM DO USUÁRIO:
                 muscleGroups: { type: 'string' },
                 durationMin: { type: 'number' },
                 estimatedKcal: { type: 'number' },
+                sets: {
+                  type: 'array',
+                  items: {
+                    type: 'object',
+                    properties: {
+                      exerciseName: { type: 'string' },
+                      muscleGroup: { type: 'string' },
+                      weightKg: { type: 'number' },
+                      reps: { type: 'number' },
+                      rpe: { type: 'number' },
+                      toFailure: { type: 'boolean' },
+                    },
+                    required: ['exerciseName', 'muscleGroup', 'weightKg', 'reps'],
+                  },
+                },
                 glucoseMgDl: { type: 'number' },
                 glucoseContext: {
                   type: 'string',

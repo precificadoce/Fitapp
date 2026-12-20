@@ -18,14 +18,19 @@ import type {
   MealEntry,
   UserProfile,
   WaterLog,
+  WorkoutPlan,
   WorkoutSession,
+  WorkoutSet,
 } from '../types';
 import { estimateDailyWaterMl, formatWaterMl, getTodayIso, GOAL_LABELS, IMAGES } from '../types';
+import { buildPlanTimeline } from '../lib/planUtils';
 import { ProgressRing } from './Charts';
 
 interface DashboardViewProps {
   profile: UserProfile;
   workouts: WorkoutSession[];
+  sets: WorkoutSet[];
+  plans: WorkoutPlan[];
   meals: MealEntry[];
   waterLogs: WaterLog[];
   bodyLogs: BodyLog[];
@@ -41,6 +46,8 @@ const WEEK_DAYS = ['S', 'T', 'Q', 'Q', 'S', 'S', 'D'];
 export function DashboardView({
   profile,
   workouts,
+  sets,
+  plans,
   meals,
   waterLogs,
   bodyLogs,
@@ -51,6 +58,7 @@ export function DashboardView({
   seeding,
 }: DashboardViewProps) {
   const today = getTodayIso();
+  const planTimeline = buildPlanTimeline(plans, sets, workouts, today);
   const todayMeals = meals.filter((m) => m.date === today);
   const caloriesEaten = Math.round(todayMeals.reduce((s, m) => s + m.totalCalories, 0));
   const proteinEaten = Math.round(todayMeals.reduce((s, m) => s + m.totalProteinG, 0));
@@ -171,26 +179,75 @@ export function DashboardView({
               className="absolute inset-0 w-full h-full object-cover object-center group-hover:scale-[1.02] transition-transform duration-500"
             />
             <div className="absolute inset-0 bg-gradient-to-t from-[#090C10] via-[#090C10]/60 to-[#090C10]/15" />
-            <div className="relative z-10 flex flex-col sm:flex-row sm:items-end justify-between gap-4">
-              <div className="space-y-1.5">
-                <p className="text-xs font-medium text-[#C8F135]">Treino programado</p>
-                <h2 className="text-2xl sm:text-3xl font-extrabold tracking-tight">
-                  {lastWorkout ? lastWorkout.title : `Treino ${profile.activeSplit || 'ABC'} — Superiores`}
-                </h2>
-                <p className="text-xs text-[#CBD3DE]">
-                  {lastWorkout ? `${lastWorkout.durationMin} min · ${lastWorkout.muscleGroups || 'Força e hipertrofia'}` : '50 min · Foco em hipertrofia e progressão'}
-                </p>
+            <div className="relative z-10 space-y-4">
+              <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+                <div className="space-y-1.5 min-w-0">
+                  <p className="text-xs font-semibold text-[#C8F135]">
+                    {planTimeline.active
+                      ? `Plano atual · Fase ${planTimeline.active.phaseNumber} · Semana ${planTimeline.active.currentWeek} de ${planTimeline.active.durationWeeks}`
+                      : 'Treino programado'}
+                  </p>
+                  <h2 className="text-2xl sm:text-3xl font-extrabold tracking-tight leading-tight">
+                    {planTimeline.active
+                      ? planTimeline.active.plan.name
+                      : lastWorkout
+                        ? lastWorkout.title
+                        : `Treino ${profile.activeSplit || 'ABC'} — Superiores`}
+                  </h2>
+                  <p className="text-xs text-[#CBD3DE]">
+                    {planTimeline.active
+                      ? `Divisão ${planTimeline.active.plan.splitType} · ${planTimeline.active.setsCount} séries nesta fase`
+                      : lastWorkout
+                        ? `${lastWorkout.durationMin} min · ${lastWorkout.muscleGroups || 'Força e hipertrofia'}`
+                        : '50 min · Foco em hipertrofia e progressão'}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => onNavigate('workouts')}
+                  className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-2xl bg-[#C8F135] text-[#090C10] font-bold text-sm hover:brightness-105 active:scale-[0.98] transition whitespace-nowrap shrink-0"
+                >
+                  {planTimeline.active ? 'Abrir plano' : 'Iniciar treino'}
+                  <Play className="w-4 h-4 fill-current" />
+                </button>
               </div>
-              <button
-                type="button"
-                onClick={() => onNavigate('workouts')}
-                className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-2xl bg-[#C8F135] text-[#090C10] font-bold text-sm hover:brightness-105 active:scale-[0.98] transition whitespace-nowrap shrink-0"
-              >
-                Iniciar treino
-                <Play className="w-4 h-4 fill-current" />
-              </button>
+              {planTimeline.active && (
+                <div className="h-1.5 rounded-full bg-white/15 overflow-hidden">
+                  <div
+                    className="h-full rounded-full bg-[#C8F135] transition-all duration-300"
+                    style={{ width: `${planTimeline.active.progressPct}%` }}
+                  />
+                </div>
+              )}
             </div>
           </div>
+
+          {/* Upcoming Sequential Phases Preview */}
+          {planTimeline.upcoming.length > 0 && (
+            <button
+              type="button"
+              onClick={() => onNavigate('workouts')}
+              className="bg-[#13171D] hover:bg-[#1A1F27] border border-white/5 rounded-2xl p-4 text-left space-y-2.5 transition"
+            >
+              <div className="flex items-center justify-between gap-2 text-xs">
+                <span className="font-bold text-[#FF8F5E]">Próximas fases do ciclo</span>
+                <span className="text-[#8E99A8] font-mono">{planTimeline.totalWeeks} sem. total</span>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                {planTimeline.upcoming.slice(0, 2).map((item) => (
+                  <div
+                    key={item.plan.id}
+                    className="bg-[#1A1F27] rounded-xl px-3.5 py-2.5 border border-white/5 min-w-0"
+                  >
+                    <p className="text-xs font-semibold text-[#F4F6F9] truncate">{item.plan.name}</p>
+                    <p className="text-xs text-[#8E99A8] font-mono mt-0.5">
+                      Sem. {item.startWeek}–{item.endWeek} · {item.durationWeeks} sem.
+                    </p>
+                  </div>
+                ))}
+              </div>
+            </button>
+          )}
 
           {/* Quick Actions 4-Tile Strip (Screenshot 2) */}
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">

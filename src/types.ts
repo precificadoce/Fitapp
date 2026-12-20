@@ -81,6 +81,8 @@ export interface WorkoutSet {
   createdAt?: unknown;
 }
 
+export type PlanStatus = 'active' | 'upcoming' | 'completed';
+
 export interface WorkoutPlan {
   id: string;
   ownerId: string;
@@ -91,6 +93,10 @@ export interface WorkoutPlan {
   scheduleText: string;
   deloadNote?: string;
   isActive: boolean;
+  durationWeeks?: number;
+  phaseOrder?: number;
+  startDate?: string;
+  planStatus?: PlanStatus;
   createdAt?: unknown;
   updatedAt?: unknown;
 }

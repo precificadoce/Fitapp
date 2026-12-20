@@ -128,6 +128,10 @@ service cloud.firestore {
         && data.scheduleText is string && data.scheduleText.size() >= 1 && data.scheduleText.size() <= 4000
         && isOptionalString(data, 'deloadNote', 500)
         && data.isActive is bool
+        && isOptionalNumber(data, 'durationWeeks', 1, 104)
+        && isOptionalNumber(data, 'phaseOrder', 1, 52)
+        && (!('startDate' in data) || isDateString(data.startDate))
+        && (!('planStatus' in data) || data.planStatus in ['active', 'upcoming', 'completed'])
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
     }
@@ -281,7 +285,7 @@ service cloud.firestore {
           && isVerifiedOwner(userId)
           && isValidWorkoutPlan(incoming(), userId)
           && incoming().keys().hasAll(['ownerId', 'name', 'splitType', 'scheduleText', 'isActive', 'createdAt', 'updatedAt'])
-          && incoming().keys().hasOnly(['ownerId', 'name', 'splitType', 'goal', 'summary', 'scheduleText', 'deloadNote', 'isActive', 'createdAt', 'updatedAt'])
+          && incoming().keys().hasOnly(['ownerId', 'name', 'splitType', 'goal', 'summary', 'scheduleText', 'deloadNote', 'isActive', 'durationWeeks', 'phaseOrder', 'startDate', 'planStatus', 'createdAt', 'updatedAt'])
           && incoming().createdAt == request.time
           && incoming().updatedAt == request.time;
 
@@ -291,7 +295,7 @@ service cloud.firestore {
           && incoming().ownerId == existing().ownerId
           && incoming().createdAt == existing().createdAt
           && incoming().updatedAt == request.time
-          && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'splitType', 'goal', 'summary', 'scheduleText', 'deloadNote', 'isActive', 'updatedAt']);
+          && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'splitType', 'goal', 'summary', 'scheduleText', 'deloadNote', 'isActive', 'durationWeeks', 'phaseOrder', 'startDate', 'planStatus', 'updatedAt']);
 
         allow delete: if isValidId(userId) && isValidId(planId) && isVerifiedOwner(userId);
       }

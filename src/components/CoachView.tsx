@@ -9,11 +9,13 @@ import type {
   MemoryCategory,
   UserProfile,
   WaterLog,
+  WorkoutPlan,
   WorkoutSession,
   WorkoutSet,
 } from '../types';
 import { estimateDailyWaterMl, formatWaterMl, getTodayIso, MEMORY_CATEGORY_LABELS } from '../types';
 import { sendChatWithAi } from '../lib/aiApi';
+import { buildPlanTimeline } from '../lib/planUtils';
 
 interface CoachViewProps {
   profile: UserProfile;
@@ -22,6 +24,7 @@ interface CoachViewProps {
   memories: AiMemoryItem[];
   workouts: WorkoutSession[];
   sets: WorkoutSet[];
+  plans: WorkoutPlan[];
   meals: MealEntry[];
   waterLogs: WaterLog[];
   bodyLogs: BodyLog[];
@@ -32,6 +35,7 @@ interface CoachViewProps {
   onAddMeal: (input: Omit<MealEntry, 'id' | 'ownerId' | 'createdAt' | 'updatedAt'>) => Promise<string>;
   onAddWater: (date: string, deltaMl: number) => Promise<void>;
   onAddWorkout: (input: Omit<WorkoutSession, 'id' | 'ownerId' | 'createdAt' | 'updatedAt'>) => Promise<string>;
+  onAddSet: (input: Omit<WorkoutSet, 'id' | 'ownerId' | 'createdAt'>) => Promise<string>;
   onAddBodyLog: (input: Omit<BodyLog, 'id' | 'ownerId' | 'createdAt'>) => Promise<string>;
   onAddGlucoseLog: (input: Omit<GlucoseLog, 'id' | 'ownerId' | 'createdAt'>) => Promise<string>;
 }
@@ -183,6 +187,7 @@ export function CoachView({
   memories,
   workouts,
   sets,
+  plans,
   meals,
   waterLogs,
   bodyLogs,
@@ -193,6 +198,7 @@ export function CoachView({
   onAddMeal,
   onAddWater,
   onAddWorkout,
+  onAddSet,
   onAddBodyLog,
   onAddGlucoseLog,
 }: CoachViewProps) {
@@ -227,11 +233,24 @@ export function CoachView({
       )
       .join('; ');
 
+    const timeline = buildPlanTimeline(plans, sets, workouts, today);
+    const activePlanSummary = timeline.active
+      ? `Plano atual: Fase ${timeline.active.phaseNumber} — ${timeline.active.plan.name} (${timeline.active.plan.splitType}), Semana ${timeline.active.currentWeek ?? 1} de ${timeline.active.durationWeeks} (Sem. ${timeline.active.startWeek}–${timeline.active.endWeek} do ciclo), ${timeline.active.setsCount} séries nesta fase.`
+      : 'Plano atual: nenhum plano ativo selecionado.';
+    const upcomingPlanSummary =
+      timeline.upcoming.length > 0
+        ? `Próximas fases planejadas: ${timeline.upcoming
+            .map((u) => `Fase ${u.phaseNumber} (${u.plan.name}, Sem. ${u.startWeek}–${u.endWeek})`)
+            .join('; ')}.`
+        : 'Próximas fases planejadas: nenhuma.';
+
     return [
       `Nome: ${profile.name}, objetivo: ${profile.goal}, nível: ${profile.experience}, freq: ${profile.weeklyFrequency}x/sem.`,
       `Peso atual: ${lastB?.weightKg ?? profile.currentWeightKg ?? 'não informado'} kg, meta: ${profile.targetWeightKg ?? 'não informado'} kg.`,
       `Restrições: ${profile.limitations || 'nenhuma informada'}. Preferências alimentares: ${profile.foodPreferences || 'não informadas'}.`,
       `Hoje (${today}): ${cal}/${profile.dailyCalories || 2300} kcal, ${prot}/${profile.dailyProteinG || 150}g proteínas, ${todayWaterMl}/${waterGoalMl} ml de água.`,
+      activePlanSummary,
+      upcomingPlanSummary,
       `Último treino: ${lastW ? `${lastW.title} (${lastW.date})` : 'nenhum registrado ainda'}.`,
       `Séries recentes registradas: ${recentSets || 'nenhuma série registrada ainda'}.`,
       profile.diabetesEnabled
@@ -264,6 +283,47 @@ export function CoachView({
       let executedSummary = res.actionSummary || '';
       const act = res.detectedAction;
 
+      const logDetectedSets = async (
+        detectedSets: NonNullable<typeof act.sets>,
+        workoutId: string,
+      ): Promise<number> => {
+        const countsByExercise = new Map<string, number>();
+        for (const existing of sets) {
+          if (existing.date === today) {
+            const key = existing.exerciseName.trim().toLowerCase();
+            countsByExercise.set(key, (countsByExercise.get(key) ?? 0) + 1);
+          }
+        }
+        let loggedCount = 0;
+        for (const rawSet of detectedSets) {
+          const exerciseName = (rawSet.exerciseName || '').trim().slice(0, 100);
+          const weightKg = Number(rawSet.weightKg);
+          const reps = Math.round(Number(rawSet.reps));
+          if (!exerciseName || !Number.isFinite(weightKg) || weightKg < 0 || weightKg > 1000) continue;
+          if (!Number.isFinite(reps) || reps < 1 || reps > 500) continue;
+          const key = exerciseName.toLowerCase();
+          const setNumber = (countsByExercise.get(key) ?? 0) + 1;
+          countsByExercise.set(key, setNumber);
+          const rpeRaw = typeof rawSet.rpe === 'number' && Number.isFinite(rawSet.rpe) ? rawSet.rpe : 8;
+          const rpe = Math.max(1, Math.min(10, Math.round(rpeRaw * 2) / 2));
+          await onAddSet({
+            workoutId,
+            date: today,
+            exerciseName,
+            muscleGroup: (rawSet.muscleGroup || 'Geral').trim().slice(0, 50) || 'Geral',
+            setNumber,
+            weightKg: Math.round(weightKg * 10) / 10,
+            reps,
+            restSec: 90,
+            rpe,
+            toFailure: Boolean(rawSet.toFailure),
+            notes: 'Registrado via IA Coach',
+          });
+          loggedCount += 1;
+        }
+        return loggedCount;
+      };
+
       if (act && act.type === 'weight' && act.weightKg && act.weightKg >= 25 && act.weightKg <= 300) {
         await onAddBodyLog({ date: today, weightKg: act.weightKg, notes: 'Registrado via IA Coach' });
         executedSummary = `Peso atualizado para ${act.weightKg} kg`;
@@ -283,7 +343,7 @@ export function CoachView({
         });
         executedSummary = `Refeição registrada (~${Math.round(act.calories || 0)} kcal)`;
       } else if (act && act.type === 'workout' && act.title) {
-        await onAddWorkout({
+        const workoutId = await onAddWorkout({
           date: today,
           title: act.title,
           splitTag: profile.activeSplit || 'ABC',
@@ -294,7 +354,20 @@ export function CoachView({
           notes: 'Registrado via IA Coach',
           status: 'completed',
         });
-        executedSummary = `Treino registrado: ${act.title}`;
+        const loggedSets =
+          Array.isArray(act.sets) && act.sets.length > 0
+            ? await logDetectedSets(act.sets, workoutId)
+            : 0;
+        executedSummary =
+          loggedSets > 0
+            ? `Treino registrado: ${act.title} (+${loggedSets} ${loggedSets === 1 ? 'série' : 'séries'})`
+            : `Treino registrado: ${act.title}`;
+      } else if (act && act.type === 'sets' && Array.isArray(act.sets) && act.sets.length > 0) {
+        const linkedWorkoutId = workouts.find((w) => w.date === today)?.id || workouts[0]?.id || '';
+        const loggedSets = await logDetectedSets(act.sets, linkedWorkoutId);
+        if (loggedSets > 0) {
+          executedSummary = `${loggedSets} ${loggedSets === 1 ? 'série registrada' : 'séries registradas'}`;
+        }
       } else if (act && act.type === 'glucose' && act.glucoseMgDl && act.glucoseMgDl >= 20 && act.glucoseMgDl <= 800) {
         const low = profile.glucoseLowLimit || 70;
         const high = profile.glucoseHighLimit || 180;

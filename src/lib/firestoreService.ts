@@ -295,7 +295,7 @@ export async function addWorkoutPlan(
 ): Promise<string> {
   const path = `users/${uid}/workoutPlans`;
   try {
-    const ref = await addDoc(collection(db, path), {
+    const payload: Record<string, unknown> = {
       ownerId: uid,
       name: cleanStr(input.name, 120) || 'Programa Personalizado',
       splitType: cleanStr(input.splitType, 30) || 'ABC',
@@ -306,10 +306,92 @@ export async function addWorkoutPlan(
       isActive: Boolean(input.isActive),
       createdAt: serverTimestamp(),
       updatedAt: serverTimestamp(),
-    });
+    };
+    if (input.durationWeeks !== undefined) {
+      payload.durationWeeks = Math.round(clampNum(input.durationWeeks, 1, 104, 8));
+    }
+    if (input.phaseOrder !== undefined) {
+      payload.phaseOrder = Math.round(clampNum(input.phaseOrder, 1, 52, 1));
+    }
+    if (input.startDate && /^\d{4}-\d{2}-\d{2}$/.test(input.startDate)) {
+      payload.startDate = input.startDate;
+    }
+    if (input.planStatus) {
+      payload.planStatus = input.planStatus;
+    }
+    const ref = await addDoc(collection(db, path), payload);
     return ref.id;
   } catch (err) {
     handleFirestoreError(err, OperationType.CREATE, path);
+  }
+}
+
+export async function updateWorkoutPlan(
+  uid: string,
+  planId: string,
+  patch: Partial<
+    Pick<
+      WorkoutPlan,
+      'name' | 'splitType' | 'summary' | 'scheduleText' | 'deloadNote' | 'isActive' | 'durationWeeks' | 'phaseOrder' | 'startDate' | 'planStatus'
+    >
+  >,
+): Promise<void> {
+  const path = `users/${uid}/workoutPlans/${planId}`;
+  try {
+    const cleanPatch: Record<string, unknown> = { updatedAt: serverTimestamp() };
+    if (patch.name !== undefined) cleanPatch.name = cleanStr(patch.name, 120) || 'Programa Personalizado';
+    if (patch.splitType !== undefined) cleanPatch.splitType = cleanStr(patch.splitType, 30) || 'ABC';
+    if (patch.summary !== undefined) cleanPatch.summary = cleanStr(patch.summary, 1200);
+    if (patch.scheduleText !== undefined) cleanPatch.scheduleText = cleanStr(patch.scheduleText, 4000) || 'Treino A / B / C';
+    if (patch.deloadNote !== undefined) cleanPatch.deloadNote = cleanStr(patch.deloadNote, 500);
+    if (patch.isActive !== undefined) cleanPatch.isActive = Boolean(patch.isActive);
+    if (patch.durationWeeks !== undefined) {
+      cleanPatch.durationWeeks = Math.round(clampNum(patch.durationWeeks, 1, 104, 8));
+    }
+    if (patch.phaseOrder !== undefined) {
+      cleanPatch.phaseOrder = Math.round(clampNum(patch.phaseOrder, 1, 52, 1));
+    }
+    if (patch.startDate !== undefined && /^\d{4}-\d{2}-\d{2}$/.test(patch.startDate)) {
+      cleanPatch.startDate = patch.startDate;
+    }
+    if (patch.planStatus !== undefined) cleanPatch.planStatus = patch.planStatus;
+    await updateDoc(doc(db, 'users', uid, 'workoutPlans', planId), cleanPatch);
+  } catch (err) {
+    handleFirestoreError(err, OperationType.UPDATE, path);
+  }
+}
+
+export async function activateWorkoutPlan(
+  uid: string,
+  targetPlanId: string,
+  allPlans: WorkoutPlan[],
+  startDate: string,
+): Promise<void> {
+  const path = `users/${uid}/workoutPlans`;
+  try {
+    const batch = writeBatch(db);
+    const validStart = ensureDate(startDate);
+    for (const p of allPlans) {
+      if (p.id.startsWith('local_')) continue;
+      const ref = doc(db, 'users', uid, 'workoutPlans', p.id);
+      if (p.id === targetPlanId) {
+        batch.update(ref, {
+          isActive: true,
+          planStatus: 'active',
+          startDate: validStart,
+          updatedAt: serverTimestamp(),
+        });
+      } else if (p.isActive || p.planStatus === 'active') {
+        batch.update(ref, {
+          isActive: false,
+          planStatus: 'upcoming',
+          updatedAt: serverTimestamp(),
+        });
+      }
+    }
+    await batch.commit();
+  } catch (err) {
+    handleFirestoreError(err, OperationType.WRITE, path);
   }
 }
 
