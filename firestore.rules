@@ -76,6 +76,7 @@ service cloud.firestore {
         && isOptionalNumber(data, 'dailyProteinG', 20, 500)
         && isOptionalNumber(data, 'dailyCarbsG', 10, 1200)
         && isOptionalNumber(data, 'dailyFatsG', 10, 400)
+        && isOptionalNumber(data, 'dailyWaterMl', 500, 10000)
         && data.diabetesEnabled is bool
         && isOptionalNumber(data, 'glucoseLowLimit', 40, 120)
         && isOptionalNumber(data, 'glucoseHighLimit', 130, 400)
@@ -148,6 +149,15 @@ service cloud.firestore {
         && data.updatedAt is timestamp;
     }
 
+    function isValidWaterLog(data, userId) {
+      return hasValidOwnerField(data, userId)
+        && isDateString(data.date)
+        && data.amountMl is number && data.amountMl >= 0 && data.amountMl <= 15000
+        && isOptionalNumber(data, 'goalMl', 500, 10000)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
     function isValidBodyLog(data, userId) {
       return hasValidOwnerField(data, userId)
         && isDateString(data.date)
@@ -202,7 +212,7 @@ service cloud.firestore {
         && isVerifiedOwner(userId)
         && isValidUserProfile(incoming(), userId)
         && incoming().keys().hasAll(['ownerId', 'name', 'goal', 'experience', 'weeklyFrequency', 'planTier', 'diabetesEnabled', 'onboardingCompleted', 'healthConsentAccepted', 'createdAt', 'updatedAt'])
-        && incoming().keys().hasOnly(['ownerId', 'name', 'email', 'age', 'sex', 'heightCm', 'currentWeightKg', 'targetWeightKg', 'goal', 'experience', 'weeklyFrequency', 'equipment', 'limitations', 'foodPreferences', 'activeSplit', 'planTier', 'dailyCalories', 'dailyProteinG', 'dailyCarbsG', 'dailyFatsG', 'diabetesEnabled', 'glucoseLowLimit', 'glucoseHighLimit', 'streakDays', 'onboardingCompleted', 'healthConsentAccepted', 'healthConsentAt', 'createdAt', 'updatedAt'])
+        && incoming().keys().hasOnly(['ownerId', 'name', 'email', 'age', 'sex', 'heightCm', 'currentWeightKg', 'targetWeightKg', 'goal', 'experience', 'weeklyFrequency', 'equipment', 'limitations', 'foodPreferences', 'activeSplit', 'planTier', 'dailyCalories', 'dailyProteinG', 'dailyCarbsG', 'dailyFatsG', 'dailyWaterMl', 'diabetesEnabled', 'glucoseLowLimit', 'glucoseHighLimit', 'streakDays', 'onboardingCompleted', 'healthConsentAccepted', 'healthConsentAt', 'createdAt', 'updatedAt'])
         && incoming().createdAt == request.time
         && incoming().updatedAt == request.time;
 
@@ -212,7 +222,7 @@ service cloud.firestore {
         && incoming().ownerId == existing().ownerId
         && incoming().createdAt == existing().createdAt
         && incoming().updatedAt == request.time
-        && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'email', 'age', 'sex', 'heightCm', 'currentWeightKg', 'targetWeightKg', 'goal', 'experience', 'weeklyFrequency', 'equipment', 'limitations', 'foodPreferences', 'activeSplit', 'planTier', 'dailyCalories', 'dailyProteinG', 'dailyCarbsG', 'dailyFatsG', 'diabetesEnabled', 'glucoseLowLimit', 'glucoseHighLimit', 'streakDays', 'onboardingCompleted', 'healthConsentAccepted', 'healthConsentAt', 'updatedAt']);
+        && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'email', 'age', 'sex', 'heightCm', 'currentWeightKg', 'targetWeightKg', 'goal', 'experience', 'weeklyFrequency', 'equipment', 'limitations', 'foodPreferences', 'activeSplit', 'planTier', 'dailyCalories', 'dailyProteinG', 'dailyCarbsG', 'dailyFatsG', 'dailyWaterMl', 'diabetesEnabled', 'glucoseLowLimit', 'glucoseHighLimit', 'streakDays', 'onboardingCompleted', 'healthConsentAccepted', 'healthConsentAt', 'updatedAt']);
 
       allow delete: if isValidId(userId) && isVerifiedOwner(userId);
 
@@ -308,6 +318,32 @@ service cloud.firestore {
           && incoming().diff(existing()).affectedKeys().hasOnly(['date', 'mealType', 'title', 'description', 'totalCalories', 'totalProteinG', 'totalCarbsG', 'totalFatsG', 'isEstimated', 'estimationNote', 'itemsSummary', 'updatedAt']);
 
         allow delete: if isValidId(userId) && isValidId(mealId) && isVerifiedOwner(userId);
+      }
+
+      // --- Water Logs Subcollection (Daily Hydration) ---
+      match /waterLogs/{waterId} {
+        allow get: if isValidId(userId) && isValidId(waterId) && isOwner(userId);
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+
+        allow create: if isValidId(userId) && isValidId(waterId)
+          && isVerifiedOwner(userId)
+          && isValidWaterLog(incoming(), userId)
+          && incoming().date == waterId
+          && incoming().keys().hasAll(['ownerId', 'date', 'amountMl', 'createdAt', 'updatedAt'])
+          && incoming().keys().hasOnly(['ownerId', 'date', 'amountMl', 'goalMl', 'createdAt', 'updatedAt'])
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+
+        allow update: if isValidId(userId) && isValidId(waterId)
+          && isVerifiedOwner(userId)
+          && isValidWaterLog(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().date == existing().date
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['amountMl', 'goalMl', 'updatedAt']);
+
+        allow delete: if isValidId(userId) && isValidId(waterId) && isVerifiedOwner(userId);
       }
 
       // --- Body Logs Subcollection ---

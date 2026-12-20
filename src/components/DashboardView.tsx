@@ -17,17 +17,20 @@ import type {
   GlucoseLog,
   MealEntry,
   UserProfile,
+  WaterLog,
   WorkoutSession,
 } from '../types';
-import { getTodayIso, GOAL_LABELS, IMAGES } from '../types';
+import { estimateDailyWaterMl, formatWaterMl, getTodayIso, GOAL_LABELS, IMAGES } from '../types';
 import { ProgressRing } from './Charts';
 
 interface DashboardViewProps {
   profile: UserProfile;
   workouts: WorkoutSession[];
   meals: MealEntry[];
+  waterLogs: WaterLog[];
   bodyLogs: BodyLog[];
   glucoseLogs: GlucoseLog[];
+  onAddWater: (date: string, deltaMl: number) => Promise<void>;
   onNavigate: (tab: AppTab) => void;
   onSeedDemo: () => Promise<void>;
   seeding: boolean;
@@ -39,8 +42,10 @@ export function DashboardView({
   profile,
   workouts,
   meals,
+  waterLogs,
   bodyLogs,
   glucoseLogs,
+  onAddWater,
   onNavigate,
   onSeedDemo,
   seeding,
@@ -51,6 +56,9 @@ export function DashboardView({
   const proteinEaten = Math.round(todayMeals.reduce((s, m) => s + m.totalProteinG, 0));
   const carbsEaten = Math.round(todayMeals.reduce((s, m) => s + m.totalCarbsG, 0));
   const fatsEaten = Math.round(todayMeals.reduce((s, m) => s + m.totalFatsG, 0));
+  const todayWaterMl = waterLogs.find((w) => w.date === today)?.amountMl ?? 0;
+  const waterGoalMl = profile.dailyWaterMl ?? estimateDailyWaterMl(profile.currentWeightKg);
+  const waterPct = Math.min(100, Math.round((todayWaterMl / Math.max(1, waterGoalMl)) * 100));
 
   const targetKcal = profile.dailyCalories || 2300;
   const targetProt = profile.dailyProteinG || 150;
@@ -275,6 +283,33 @@ export function DashboardView({
                   </p>
                 </div>
               ))}
+            </div>
+
+            <div className="pt-3 border-t border-white/5 flex items-center justify-between gap-3">
+              <div className="flex-1 min-w-0 space-y-1.5">
+                <div className="flex items-center justify-between text-[11px]">
+                  <span className="text-[#9AA4B2] inline-flex items-center gap-1.5 font-medium">
+                    <Droplets className="w-3.5 h-3.5 text-[#38BDF8]" />
+                    Água hoje
+                  </span>
+                  <span className="font-mono tabular-nums text-[#CBD3DE]">
+                    {formatWaterMl(todayWaterMl)} / {formatWaterMl(waterGoalMl)}
+                  </span>
+                </div>
+                <div className="h-1.5 rounded-full bg-white/10 overflow-hidden">
+                  <div
+                    className="h-full rounded-full bg-[#38BDF8] transition-all duration-300"
+                    style={{ width: `${waterPct}%` }}
+                  />
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => void onAddWater(today, 250)}
+                className="px-3 py-1.5 rounded-xl bg-[#38BDF8]/15 border border-[#38BDF8]/30 text-[#38BDF8] text-[11px] font-bold hover:bg-[#38BDF8]/25 active:scale-[0.98] transition whitespace-nowrap shrink-0"
+              >
+                +250 ml
+              </button>
             </div>
           </div>
 

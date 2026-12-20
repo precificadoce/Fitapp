@@ -1,13 +1,16 @@
 import React, { useState, useMemo } from 'react';
-import { Sparkles, Loader2, Trash2, Edit3, Check, X, Info } from 'lucide-react';
-import type { MealEntry, MealType, UserProfile } from '../types';
-import { getTodayIso, IMAGES, MEAL_TYPE_LABELS } from '../types';
+import { Sparkles, Loader2, Trash2, Edit3, Check, X, Info, Droplets, Plus, Minus } from 'lucide-react';
+import type { MealEntry, MealType, UserProfile, WaterLog } from '../types';
+import { estimateDailyWaterMl, formatWaterMl, getTodayIso, IMAGES, MEAL_TYPE_LABELS } from '../types';
 import { estimateMealWithAi, type NutritionEstimateResult } from '../lib/aiApi';
 import { ProgressRing } from './Charts';
 
 interface NutritionViewProps {
   profile: UserProfile;
   meals: MealEntry[];
+  waterLogs: WaterLog[];
+  onSetWaterAmount: (date: string, amountMl: number) => Promise<void>;
+  onUpdateWaterGoal: (goalMl: number) => Promise<void>;
   onAddMeal: (input: Omit<MealEntry, 'id' | 'ownerId' | 'createdAt' | 'updatedAt'>) => Promise<string>;
   onUpdateMeal: (
     id: string,
@@ -16,7 +19,16 @@ interface NutritionViewProps {
   onDeleteMeal: (id: string) => Promise<void>;
 }
 
-export function NutritionView({ profile, meals, onAddMeal, onUpdateMeal, onDeleteMeal }: NutritionViewProps) {
+export function NutritionView({
+  profile,
+  meals,
+  waterLogs,
+  onSetWaterAmount,
+  onUpdateWaterGoal,
+  onAddMeal,
+  onUpdateMeal,
+  onDeleteMeal,
+}: NutritionViewProps) {
   const today = getTodayIso();
   const [selectedDate, setSelectedDate] = useState(today);
   const [mealType, setMealType] = useState<MealType>('cafe');
@@ -40,6 +52,43 @@ export function NutritionView({ profile, meals, onAddMeal, onUpdateMeal, onDelet
   const [rowProt, setRowProt] = useState(0);
   const [rowCarbs, setRowCarbs] = useState(0);
   const [rowFats, setRowFats] = useState(0);
+
+  // Water tracking state
+  const [customWaterMl, setCustomWaterMl] = useState('');
+  const [editingWaterGoal, setEditingWaterGoal] = useState(false);
+  const defaultWaterGoal = profile.dailyWaterMl ?? estimateDailyWaterMl(profile.currentWeightKg);
+  const [waterGoalDraft, setWaterGoalDraft] = useState(defaultWaterGoal);
+
+  const dayWaterMl = useMemo(
+    () => waterLogs.find((w) => w.date === selectedDate)?.amountMl ?? 0,
+    [waterLogs, selectedDate],
+  );
+  const waterGoalMl = defaultWaterGoal;
+  const waterPct = Math.min(100, Math.round((dayWaterMl / Math.max(1, waterGoalMl)) * 100));
+  const waterLeftMl = Math.max(0, waterGoalMl - dayWaterMl);
+
+  const weeklyWaterAvg = useMemo(() => {
+    const start = new Date();
+    start.setDate(start.getDate() - 6);
+    const startIso = `${start.getFullYear()}-${String(start.getMonth() + 1).padStart(2, '0')}-${String(start.getDate()).padStart(2, '0')}`;
+    const recent = waterLogs.filter((w) => w.date >= startIso && w.amountMl > 0);
+    if (recent.length === 0) return 0;
+    return Math.round(recent.reduce((s, w) => s + w.amountMl, 0) / recent.length);
+  }, [waterLogs]);
+
+  const handleCustomWaterSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const parsed = Number(customWaterMl.replace(',', '.'));
+    if (!Number.isFinite(parsed) || parsed <= 0) return;
+    await onSetWaterAmount(selectedDate, dayWaterMl + Math.round(parsed));
+    setCustomWaterMl('');
+  };
+
+  const handleSaveWaterGoal = async () => {
+    const safe = Math.max(500, Math.min(10000, Math.round(waterGoalDraft || 2500)));
+    await onUpdateWaterGoal(safe);
+    setEditingWaterGoal(false);
+  };
 
   const dayMeals = useMemo(() => meals.filter((m) => m.date === selectedDate), [meals, selectedDate]);
   const totals = useMemo(() => {
@@ -336,6 +385,139 @@ export function NutritionView({ profile, meals, onAddMeal, onUpdateMeal, onDelet
               </button>
             </div>
           )}
+        </div>
+      </div>
+
+      {/* Hydration / Water Intake Card */}
+      <div className="bg-[#13171D] rounded-3xl p-5 sm:p-6 border border-white/5 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-10 h-10 rounded-2xl bg-[#38BDF8]/15 text-[#38BDF8] flex items-center justify-center shrink-0">
+              <Droplets className="w-5 h-5" />
+            </div>
+            <div className="min-w-0">
+              <h2 className="text-base font-bold leading-tight">Hidratação</h2>
+              <p className="text-[11px] text-[#8E99A8] mt-0.5">
+                {waterLeftMl > 0
+                  ? `Faltam ${formatWaterMl(waterLeftMl)} para a meta diária`
+                  : 'Meta de água atingida hoje!'}
+                {weeklyWaterAvg > 0 ? ` · Média 7 dias: ${formatWaterMl(weeklyWaterAvg)}` : ''}
+              </p>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2">
+            {editingWaterGoal ? (
+              <div className="flex items-center gap-1.5">
+                <input
+                  type="number"
+                  min={500}
+                  max={10000}
+                  step={100}
+                  value={waterGoalDraft}
+                  onChange={(e) => setWaterGoalDraft(Number(e.target.value))}
+                  className="w-24 bg-[#1A1F27] border border-[#38BDF8]/40 rounded-xl px-2.5 py-1.5 text-xs font-mono tabular-nums text-[#F4F6F9] focus:outline-none"
+                  aria-label="Meta diária de água em ml"
+                />
+                <button
+                  type="button"
+                  onClick={handleSaveWaterGoal}
+                  className="p-1.5 rounded-lg bg-[#38BDF8] text-[#090C10]"
+                  aria-label="Salvar meta de água"
+                >
+                  <Check className="w-3.5 h-3.5" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setWaterGoalDraft(waterGoalMl);
+                    setEditingWaterGoal(false);
+                  }}
+                  className="p-1.5 rounded-lg bg-[#1A1F27] text-[#8E99A8]"
+                  aria-label="Cancelar edição da meta"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            ) : (
+              <button
+                type="button"
+                onClick={() => {
+                  setWaterGoalDraft(waterGoalMl);
+                  setEditingWaterGoal(true);
+                }}
+                className="text-right group"
+                title="Ajustar meta diária de água"
+              >
+                <p className="text-xl font-extrabold font-mono tabular-nums leading-none text-[#F4F6F9]">
+                  {formatWaterMl(dayWaterMl)}{' '}
+                  <span className="text-xs font-normal text-[#7D8794]">/ {formatWaterMl(waterGoalMl)}</span>
+                </p>
+                <p className="text-[10px] text-[#38BDF8] group-hover:underline mt-0.5">
+                  {waterPct}% · editar meta
+                </p>
+              </button>
+            )}
+          </div>
+        </div>
+
+        <div className="h-2.5 rounded-full bg-white/10 overflow-hidden">
+          <div
+            className="h-full rounded-full bg-[#38BDF8] transition-all duration-300"
+            style={{ width: `${waterPct}%` }}
+          />
+        </div>
+
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-2">
+            {[
+              { label: '+200 ml', delta: 200 },
+              { label: '+250 ml', delta: 250 },
+              { label: '+500 ml', delta: 500 },
+              { label: '+1 L', delta: 1000 },
+            ].map((btn) => (
+              <button
+                key={btn.delta}
+                type="button"
+                onClick={() => void onSetWaterAmount(selectedDate, dayWaterMl + btn.delta)}
+                className="px-3 py-2 rounded-xl bg-[#38BDF8]/15 border border-[#38BDF8]/30 text-[#38BDF8] text-xs font-bold hover:bg-[#38BDF8]/25 active:scale-[0.98] transition whitespace-nowrap inline-flex items-center gap-1"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                {btn.label.slice(1)}
+              </button>
+            ))}
+            {dayWaterMl > 0 && (
+              <button
+                type="button"
+                onClick={() => void onSetWaterAmount(selectedDate, Math.max(0, dayWaterMl - 250))}
+                className="px-3 py-2 rounded-xl bg-[#1A1F27] border border-white/10 text-[#9AA4B2] text-xs font-semibold hover:text-white transition whitespace-nowrap inline-flex items-center gap-1"
+                aria-label="Subtrair 250 ml"
+              >
+                <Minus className="w-3.5 h-3.5" />
+                250 ml
+              </button>
+            )}
+          </div>
+
+          <form onSubmit={handleCustomWaterSubmit} className="flex items-center gap-2">
+            <input
+              type="number"
+              inputMode="numeric"
+              min={1}
+              max={5000}
+              placeholder="Outro (ml)"
+              value={customWaterMl}
+              onChange={(e) => setCustomWaterMl(e.target.value)}
+              className="w-28 bg-[#1A1F27] border border-white/10 rounded-xl px-3 py-2 text-xs font-mono tabular-nums text-[#F4F6F9] placeholder-[#6F7A88] focus:outline-none focus:border-[#38BDF8]"
+            />
+            <button
+              type="submit"
+              disabled={!customWaterMl || Number(customWaterMl) <= 0}
+              className="px-3.5 py-2 rounded-xl bg-[#38BDF8] text-[#090C10] text-xs font-bold hover:brightness-105 transition disabled:opacity-50 whitespace-nowrap"
+            >
+              Adicionar
+            </button>
+          </form>
         </div>
       </div>
 

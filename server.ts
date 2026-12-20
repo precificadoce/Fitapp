@@ -304,10 +304,11 @@ app.post('/api/ai/chat', async (req, res) => {
 REGRAS FUNDAMENTAIS:
 1. Nunca invente dados que não estejam registrados no contexto abaixo.
 2. Não faça perguntas desnecessárias; responda de forma direta e útil.
-3. Compreenda registros naturais como "Comi 200 g de arroz e 150 g de frango", "Hoje treinei peito, ombro e tríceps", "Estou há duas semanas sem treinar", "Meu peso caiu de 75 kg para 72 kg" ou registros de glicemia.
+3. Compreenda registros naturais como "Comi 200 g de arroz e 150 g de frango", "Bebi 500 ml de água", "Hoje treinei peito, ombro e tríceps", "Estou há duas semanas sem treinar", "Meu peso caiu de 75 kg para 72 kg" ou registros de glicemia.
 4. Ao detectar uma ação registrável na mensagem do usuário, preencha o campo "detectedAction" no JSON para o aplicativo salvar automaticamente no histórico (apenas quando o usuário realmente informar o dado!).
    - Se for peso corporal: type = "weight", weightKg = número.
    - Se for refeição: type = "meal", mealType ("cafe"|"almoco"|"lanche"|"jantar"|"ceia"|"extra"), title, calories, proteinG, carbsG, fatsG (estimativas aproximadas!).
+   - Se for água ingerida: type = "water", waterMl = volume em mililitros a adicionar hoje (ex: "2 copos" ≈ 500, "1 garrafinha" ≈ 500, "1 litro" = 1000).
    - Se for treino realizado: type = "workout", title, muscleGroups, durationMin, estimatedKcal.
    - Se for glicemia: type = "glucose", glucoseMgDl, glucoseContext ("jejum"|"pre_refeicao"|"pos_refeicao"|"pre_treino"|"pos_treino"|"dormir"|"outro"), carbsG opcional.
    - Se não houver registro numérico/factual claro: type = "none".
@@ -342,8 +343,9 @@ NOVA MENSAGEM DO USUÁRIO:
             detectedAction: {
               type: 'object',
               properties: {
-                type: { type: 'string', enum: ['none', 'weight', 'meal', 'workout', 'glucose'] },
+                type: { type: 'string', enum: ['none', 'weight', 'meal', 'workout', 'glucose', 'water'] },
                 weightKg: { type: 'number' },
+                waterMl: { type: 'number' },
                 title: { type: 'string' },
                 mealType: { type: 'string', enum: ['cafe', 'almoco', 'lanche', 'jantar', 'ceia', 'extra'] },
                 calories: { type: 'number' },

@@ -36,6 +36,7 @@ export interface UserProfile {
   dailyProteinG?: number;
   dailyCarbsG?: number;
   dailyFatsG?: number;
+  dailyWaterMl?: number;
   diabetesEnabled: boolean;
   glucoseLowLimit?: number;
   glucoseHighLimit?: number;
@@ -108,6 +109,16 @@ export interface MealEntry {
   isEstimated: boolean;
   estimationNote?: string;
   itemsSummary?: string;
+  createdAt?: unknown;
+  updatedAt?: unknown;
+}
+
+export interface WaterLog {
+  id: string;
+  ownerId: string;
+  date: string;
+  amountMl: number;
+  goalMl?: number;
   createdAt?: unknown;
   updatedAt?: unknown;
 }
@@ -245,4 +256,17 @@ export function estimateDailyTargets(params: {
     dailyCarbsG: carbsG,
     dailyFatsG: fatsG,
   };
+}
+
+export function estimateDailyWaterMl(weightKg?: number): number {
+  const base = weightKg && weightKg > 0 ? Math.round((weightKg * 35) / 100) * 100 : 2500;
+  return Math.max(1500, Math.min(5000, base));
+}
+
+export function formatWaterMl(ml: number): string {
+  const safe = Math.max(0, Math.round(ml));
+  if (safe >= 1000) {
+    return `${(safe / 1000).toLocaleString('pt-BR', { minimumFractionDigits: safe % 1000 === 0 ? 0 : 1, maximumFractionDigits: 2 })} L`;
+  }
+  return `${safe} ml`;
 }

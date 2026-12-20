@@ -78,6 +78,9 @@
         "dailyFatsG": {
           "type": "number"
         },
+        "dailyWaterMl": {
+          "type": "number"
+        },
         "diabetesEnabled": {
           "type": "boolean"
         },
@@ -360,6 +363,38 @@
         "updatedAt"
       ]
     },
+    "WaterLog": {
+      "title": "WaterLog",
+      "description": "Daily hydration intake log storing total milliliters consumed for a date.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "date": {
+          "type": "string",
+          "maxLength": 16,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        },
+        "amountMl": {
+          "type": "number"
+        },
+        "goalMl": {
+          "type": "number"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerId", "date", "amountMl", "createdAt", "updatedAt"]
+    },
     "BodyLog": {
       "title": "BodyLog",
       "description": "Body weight and circumference tracking entry.",
@@ -543,6 +578,10 @@
     "/users/{userId}/meals/{mealId}": {
       "schema": { "$ref": "MealEntry" },
       "description": "User's daily smart nutrition diary records."
+    },
+    "/users/{userId}/waterLogs/{waterId}": {
+      "schema": { "$ref": "WaterLog" },
+      "description": "User's daily water intake logs (one compact document per YYYY-MM-DD date)."
     },
     "/users/{userId}/bodyLogs/{logId}": {
       "schema": { "$ref": "BodyLog" },

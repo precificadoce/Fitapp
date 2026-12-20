@@ -29,6 +29,8 @@ import {
   addMeal,
   updateMeal,
   deleteMeal,
+  listWaterLogs,
+  upsertWaterLog,
   listBodyLogs,
   addBodyLog,
   deleteBodyLog,
@@ -61,11 +63,12 @@ import type {
   GlucoseLog,
   MealEntry,
   UserProfile,
+  WaterLog,
   WorkoutPlan,
   WorkoutSession,
   WorkoutSet,
 } from './types';
-import { getTodayIso, IMAGES } from './types';
+import { estimateDailyWaterMl, getTodayIso, IMAGES } from './types';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { AuthScreen } from './components/AuthScreen';
 import { OnboardingModal } from './components/OnboardingModal';
@@ -164,6 +167,7 @@ function FittrackApp() {
   const [sets, setSets] = useState<WorkoutSet[]>([]);
   const [plans, setPlans] = useState<WorkoutPlan[]>([]);
   const [meals, setMeals] = useState<MealEntry[]>([]);
+  const [waterLogs, setWaterLogs] = useState<WaterLog[]>([]);
   const [bodyLogs, setBodyLogs] = useState<BodyLog[]>([]);
   const [glucoseLogs, setGlucoseLogs] = useState<GlucoseLog[]>([]);
   const [chatMessages, setChatMessages] = useState<ChatMessage[]>([]);
@@ -173,6 +177,9 @@ function FittrackApp() {
   const [syncing, setSyncing] = useState(false);
   const [justSynced, setJustSynced] = useState(false);
   const flushingRef = useRef(false);
+  const waterSaveTimersRef = useRef<Record<string, ReturnType<typeof setTimeout>>>({});
+  const waterLogsRef = useRef<WaterLog[]>([]);
+  waterLogsRef.current = waterLogs;
 
   const [activeTab, setActiveTab] = useState<AppTab>('home');
   const [seeding, setSeeding] = useState(false);
@@ -192,6 +199,7 @@ function FittrackApp() {
         setSets(snap.sets);
         setPlans(snap.plans);
         setMeals(snap.meals);
+        setWaterLogs(snap.waterLogs ?? []);
         setBodyLogs(snap.bodyLogs);
         setGlucoseLogs(snap.glucoseLogs);
         setChatMessages(snap.chatMessages);
@@ -219,12 +227,13 @@ function FittrackApp() {
       sets,
       plans,
       meals,
+      waterLogs,
       bodyLogs,
       glucoseLogs,
       chatMessages,
       memories,
     });
-  }, [activeUid, profile, workouts, sets, plans, meals, bodyLogs, glucoseLogs, chatMessages, memories]);
+  }, [activeUid, profile, workouts, sets, plans, meals, waterLogs, bodyLogs, glucoseLogs, chatMessages, memories]);
 
   const loadAllData = useCallback(async (uid: string) => {
     setLoadingData(true);
@@ -238,6 +247,7 @@ function FittrackApp() {
       setSets(cached.sets);
       setPlans(cached.plans);
       setMeals(cached.meals);
+      setWaterLogs(cached.waterLogs ?? []);
       setBodyLogs(cached.bodyLogs);
       setGlucoseLogs(cached.glucoseLogs);
       setChatMessages(cached.chatMessages);
@@ -253,11 +263,12 @@ function FittrackApp() {
       const prof = await getUserProfile(uid);
       setProfile(prof);
       if (prof && prof.onboardingCompleted) {
-        const [w, s, p, m, b, g, c, mem] = await Promise.all([
+        const [w, s, p, m, wt, b, g, c, mem] = await Promise.all([
           listWorkouts(uid),
           listWorkoutSets(uid),
           listWorkoutPlans(uid),
           listMeals(uid),
+          listWaterLogs(uid).catch(() => cached?.waterLogs ?? []),
           listBodyLogs(uid),
           listGlucoseLogs(uid),
           listChatMessages(uid),
@@ -267,6 +278,7 @@ function FittrackApp() {
         setSets(s);
         setPlans(p);
         setMeals(m);
+        setWaterLogs(wt);
         setBodyLogs(b);
         setGlucoseLogs(g);
         setChatMessages(c);
@@ -304,6 +316,9 @@ function FittrackApp() {
             } else if (op.type === 'addBodyLog') {
               await addBodyLog(uid, op.payload);
               await updateUserProfile(uid, { currentWeightKg: op.payload.weightKg });
+              syncedAny = true;
+            } else if (op.type === 'setWaterLog') {
+              await upsertWaterLog(uid, op.payload.date, op.payload.amountMl, op.payload.goalMl);
               syncedAny = true;
             }
           } catch {
@@ -347,6 +362,7 @@ function FittrackApp() {
       setSets(existingSnap.sets);
       setPlans(existingSnap.plans);
       setMeals(existingSnap.meals);
+      setWaterLogs(existingSnap.waterLogs ?? []);
       setBodyLogs(existingSnap.bodyLogs);
       setGlucoseLogs(existingSnap.glucoseLogs);
       setChatMessages(existingSnap.chatMessages);
@@ -468,6 +484,7 @@ function FittrackApp() {
               sets,
               plans,
               meals,
+              waterLogs,
               bodyLogs,
               glucoseLogs,
               chatMessages,
@@ -573,6 +590,76 @@ function FittrackApp() {
     setBodyLogs(await listBodyLogs(uid));
     await refreshProfile();
     return id;
+  };
+
+  const handleSetWaterAmount = async (date: string, amountMl: number, goalMlOverride?: number) => {
+    const safeAmount = Math.max(0, Math.min(15000, Math.round(amountMl)));
+    const goalMl = goalMlOverride ?? profile.dailyWaterMl ?? estimateDailyWaterMl(profile.currentWeightKg);
+
+    setWaterLogs((prev) => {
+      const idx = prev.findIndex((w) => w.date === date);
+      if (idx >= 0) {
+        const next = [...prev];
+        next[idx] = { ...next[idx], amountMl: safeAmount, goalMl };
+        return next;
+      }
+      return [{ id: date, ownerId: uid, date, amountMl: safeAmount, goalMl }, ...prev].sort((a, b) =>
+        b.date.localeCompare(a.date),
+      );
+    });
+
+    if (!canUseCloud) {
+      if (!isLocalOnlyMode) {
+        const filtered = loadPendingQueue(uid).filter(
+          (op) => !(op.type === 'setWaterLog' && op.payload.date === date),
+        );
+        filtered.push({
+          id: `op_water_${date}_${Date.now()}`,
+          type: 'setWaterLog',
+          tempId: date,
+          payload: { date, amountMl: safeAmount, goalMl },
+          queuedAt: new Date().toISOString(),
+        });
+        savePendingQueue(uid, filtered);
+        setPendingCount(filtered.length);
+      }
+      return;
+    }
+
+    if (waterSaveTimersRef.current[date]) {
+      clearTimeout(waterSaveTimersRef.current[date]);
+    }
+    waterSaveTimersRef.current[date] = setTimeout(() => {
+      delete waterSaveTimersRef.current[date];
+      void upsertWaterLog(uid, date, safeAmount, goalMl).catch(() => {
+        const filtered = loadPendingQueue(uid).filter(
+          (op) => !(op.type === 'setWaterLog' && op.payload.date === date),
+        );
+        filtered.push({
+          id: `op_water_${date}_${Date.now()}`,
+          type: 'setWaterLog',
+          tempId: date,
+          payload: { date, amountMl: safeAmount, goalMl },
+          queuedAt: new Date().toISOString(),
+        });
+        savePendingQueue(uid, filtered);
+        setPendingCount(filtered.length);
+      });
+    }, 1000);
+  };
+
+  const handleAddWater = async (date: string, deltaMl: number) => {
+    const current = waterLogsRef.current.find((w) => w.date === date)?.amountMl ?? 0;
+    await handleSetWaterAmount(date, current + deltaMl);
+  };
+
+  const handleUpdateWaterGoal = async (goalMl: number) => {
+    const safeGoal = Math.max(500, Math.min(10000, Math.round(goalMl)));
+    setProfile((prev) => (prev ? { ...prev, dailyWaterMl: safeGoal } : prev));
+    if (canUseCloud) {
+      await updateUserProfile(uid, { dailyWaterMl: safeGoal });
+      await refreshProfile();
+    }
   };
 
   const navItems: Array<{ id: AppTab; label: string; icon: typeof Home }> = [
@@ -721,8 +808,10 @@ function FittrackApp() {
               profile={profile}
               workouts={workouts}
               meals={meals}
+              waterLogs={waterLogs}
               bodyLogs={bodyLogs}
               glucoseLogs={glucoseLogs}
+              onAddWater={handleAddWater}
               onNavigate={setActiveTab}
               onSeedDemo={handleSeedDemo}
               seeding={seeding}
@@ -780,6 +869,9 @@ function FittrackApp() {
             <NutritionView
               profile={profile}
               meals={meals}
+              waterLogs={waterLogs}
+              onSetWaterAmount={handleSetWaterAmount}
+              onUpdateWaterGoal={handleUpdateWaterGoal}
               onAddMeal={async (input) => {
                 if (!canUseCloud) {
                   const id = `local_m_${Date.now()}`;
@@ -814,6 +906,7 @@ function FittrackApp() {
               workouts={workouts}
               sets={sets}
               meals={meals}
+              waterLogs={waterLogs}
               bodyLogs={bodyLogs}
               glucoseLogs={glucoseLogs}
               onAddChatMessage={async (input) => {
@@ -852,6 +945,7 @@ function FittrackApp() {
                 setMeals(await listMeals(uid));
                 return id;
               }}
+              onAddWater={handleAddWater}
               onAddWorkout={handleAddWorkout}
               onAddBodyLog={handleAddBodyLog}
               onAddGlucoseLog={async (input) => {
@@ -918,7 +1012,7 @@ function FittrackApp() {
           {activeTab === 'profile' && (
             <ProfileView
               profile={profile}
-              allData={{ workouts, sets, plans, meals, bodyLogs, glucoseLogs, chatMessages, memories }}
+              allData={{ workouts, sets, plans, meals, waterLogs, bodyLogs, glucoseLogs, chatMessages, memories }}
               onUpdateProfile={async (patch) => {
                 setProfile((prev) => (prev ? { ...prev, ...patch } : prev));
                 if (canUseCloud) {
@@ -937,6 +1031,7 @@ function FittrackApp() {
                 setSets([]);
                 setPlans([]);
                 setMeals([]);
+                setWaterLogs([]);
                 setBodyLogs([]);
                 setGlucoseLogs([]);
                 setChatMessages([]);

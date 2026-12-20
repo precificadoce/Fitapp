@@ -5,6 +5,7 @@ import type {
   GlucoseLog,
   MealEntry,
   UserProfile,
+  WaterLog,
   WorkoutPlan,
   WorkoutSession,
   WorkoutSet,
@@ -16,6 +17,7 @@ export interface CachedSnapshot {
   sets: WorkoutSet[];
   plans: WorkoutPlan[];
   meals: MealEntry[];
+  waterLogs?: WaterLog[];
   bodyLogs: BodyLog[];
   glucoseLogs: GlucoseLog[];
   chatMessages: ChatMessage[];
@@ -43,6 +45,13 @@ export type PendingOfflineOp =
       type: 'addBodyLog';
       tempId: string;
       payload: Omit<BodyLog, 'id' | 'ownerId' | 'createdAt'>;
+      queuedAt: string;
+    }
+  | {
+      id: string;
+      type: 'setWaterLog';
+      tempId: string;
+      payload: { date: string; amountMl: number; goalMl: number };
       queuedAt: string;
     };
 

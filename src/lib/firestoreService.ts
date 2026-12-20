@@ -25,6 +25,7 @@ import type {
   GlucoseLog,
   ChatMessage,
   AiMemoryItem,
+  WaterLog,
 } from '../types';
 import { getTodayIso } from '../types';
 
@@ -80,6 +81,9 @@ export async function createUserProfile(
       dailyProteinG: clampNum(profile.dailyProteinG, 20, 500, 150),
       dailyCarbsG: clampNum(profile.dailyCarbsG, 10, 1200, 250),
       dailyFatsG: clampNum(profile.dailyFatsG, 10, 400, 65),
+      ...(profile.dailyWaterMl !== undefined
+        ? { dailyWaterMl: clampNum(profile.dailyWaterMl, 500, 10000, 2500) }
+        : {}),
       diabetesEnabled: Boolean(profile.diabetesEnabled),
       glucoseLowLimit: clampNum(profile.glucoseLowLimit, 40, 120, 70),
       glucoseHighLimit: clampNum(profile.glucoseHighLimit, 130, 400, 180),
@@ -130,6 +134,8 @@ export async function updateUserProfile(
       cleanPatch.dailyCarbsG = clampNum(patch.dailyCarbsG, 10, 1200, 250);
     if (patch.dailyFatsG !== undefined)
       cleanPatch.dailyFatsG = clampNum(patch.dailyFatsG, 10, 400, 65);
+    if (patch.dailyWaterMl !== undefined)
+      cleanPatch.dailyWaterMl = clampNum(patch.dailyWaterMl, 500, 10000, 2500);
     if (patch.diabetesEnabled !== undefined) cleanPatch.diabetesEnabled = Boolean(patch.diabetesEnabled);
     if (patch.glucoseLowLimit !== undefined)
       cleanPatch.glucoseLowLimit = clampNum(patch.glucoseLowLimit, 40, 120, 70);
@@ -391,6 +397,69 @@ export async function deleteMeal(uid: string, mealId: string): Promise<void> {
   }
 }
 
+// --- Water Logs (Daily Hydration) ---
+export async function listWaterLogs(uid: string): Promise<WaterLog[]> {
+  const path = `users/${uid}/waterLogs`;
+  try {
+    const q = query(
+      collection(db, path),
+      where('ownerId', '==', uid),
+      orderBy('date', 'desc'),
+      limit(60),
+    );
+    const snap = await getDocs(q);
+    return snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<WaterLog, 'id'>) }));
+  } catch (err) {
+    handleFirestoreError(err, OperationType.LIST, path);
+  }
+}
+
+export async function upsertWaterLog(
+  uid: string,
+  date: string,
+  amountMl: number,
+  goalMl?: number,
+): Promise<void> {
+  const validDate = ensureDate(date);
+  const path = `users/${uid}/waterLogs/${validDate}`;
+  const safeAmount = Math.round(clampNum(amountMl, 0, 15000, 0));
+  const safeGoal = goalMl !== undefined ? Math.round(clampNum(goalMl, 500, 10000, 2500)) : undefined;
+  try {
+    const ref = doc(db, 'users', uid, 'waterLogs', validDate);
+    const existingSnap = await getDoc(ref);
+    if (existingSnap.exists()) {
+      const patch: Record<string, unknown> = {
+        amountMl: safeAmount,
+        updatedAt: serverTimestamp(),
+      };
+      if (safeGoal !== undefined) patch.goalMl = safeGoal;
+      await updateDoc(ref, patch);
+    } else {
+      const payload: Record<string, unknown> = {
+        ownerId: uid,
+        date: validDate,
+        amountMl: safeAmount,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      };
+      if (safeGoal !== undefined) payload.goalMl = safeGoal;
+      await setDoc(ref, payload);
+    }
+  } catch (err) {
+    handleFirestoreError(err, OperationType.WRITE, path);
+  }
+}
+
+export async function deleteWaterLog(uid: string, date: string): Promise<void> {
+  const validDate = ensureDate(date);
+  const path = `users/${uid}/waterLogs/${validDate}`;
+  try {
+    await deleteDoc(doc(db, 'users', uid, 'waterLogs', validDate));
+  } catch (err) {
+    handleFirestoreError(err, OperationType.DELETE, path);
+  }
+}
+
 // --- Body Logs ---
 export async function listBodyLogs(uid: string): Promise<BodyLog[]> {
   const path = `users/${uid}/bodyLogs`;
@@ -599,6 +668,7 @@ export async function deleteAllUserData(uid: string): Promise<void> {
     'workoutSets',
     'workoutPlans',
     'meals',
+    'waterLogs',
     'bodyLogs',
     'glucoseLogs',
     'chatMessages',

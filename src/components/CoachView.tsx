@@ -8,10 +8,11 @@ import type {
   MealEntry,
   MemoryCategory,
   UserProfile,
+  WaterLog,
   WorkoutSession,
   WorkoutSet,
 } from '../types';
-import { getTodayIso, MEMORY_CATEGORY_LABELS } from '../types';
+import { estimateDailyWaterMl, formatWaterMl, getTodayIso, MEMORY_CATEGORY_LABELS } from '../types';
 import { sendChatWithAi } from '../lib/aiApi';
 
 interface CoachViewProps {
@@ -22,12 +23,14 @@ interface CoachViewProps {
   workouts: WorkoutSession[];
   sets: WorkoutSet[];
   meals: MealEntry[];
+  waterLogs: WaterLog[];
   bodyLogs: BodyLog[];
   glucoseLogs: GlucoseLog[];
   onAddChatMessage: (input: Omit<ChatMessage, 'id' | 'ownerId' | 'createdAt'>) => Promise<string>;
   onAddMemory: (input: Omit<AiMemoryItem, 'id' | 'ownerId' | 'createdAt' | 'updatedAt'>) => Promise<string>;
   onDeleteMemory: (id: string) => Promise<void>;
   onAddMeal: (input: Omit<MealEntry, 'id' | 'ownerId' | 'createdAt' | 'updatedAt'>) => Promise<string>;
+  onAddWater: (date: string, deltaMl: number) => Promise<void>;
   onAddWorkout: (input: Omit<WorkoutSession, 'id' | 'ownerId' | 'createdAt' | 'updatedAt'>) => Promise<string>;
   onAddBodyLog: (input: Omit<BodyLog, 'id' | 'ownerId' | 'createdAt'>) => Promise<string>;
   onAddGlucoseLog: (input: Omit<GlucoseLog, 'id' | 'ownerId' | 'createdAt'>) => Promise<string>;
@@ -48,12 +51,14 @@ export function CoachView({
   workouts,
   sets,
   meals,
+  waterLogs,
   bodyLogs,
   glucoseLogs,
   onAddChatMessage,
   onAddMemory,
   onDeleteMemory,
   onAddMeal,
+  onAddWater,
   onAddWorkout,
   onAddBodyLog,
   onAddGlucoseLog,
@@ -74,6 +79,8 @@ export function CoachView({
     const todayMeals = meals.filter((m) => m.date === today);
     const cal = Math.round(todayMeals.reduce((s, m) => s + m.totalCalories, 0));
     const prot = Math.round(todayMeals.reduce((s, m) => s + m.totalProteinG, 0));
+    const todayWaterMl = waterLogs.find((w) => w.date === today)?.amountMl ?? 0;
+    const waterGoalMl = profile.dailyWaterMl ?? estimateDailyWaterMl(profile.currentWeightKg);
     const lastW = workouts[0];
     const lastB = bodyLogs[0];
     const lastG = glucoseLogs[0];
@@ -90,7 +97,7 @@ export function CoachView({
       `Nome: ${profile.name}, objetivo: ${profile.goal}, nível: ${profile.experience}, freq: ${profile.weeklyFrequency}x/sem.`,
       `Peso atual: ${lastB?.weightKg ?? profile.currentWeightKg ?? 'não informado'} kg, meta: ${profile.targetWeightKg ?? 'não informado'} kg.`,
       `Restrições: ${profile.limitations || 'nenhuma informada'}. Preferências alimentares: ${profile.foodPreferences || 'não informadas'}.`,
-      `Hoje (${today}): ${cal}/${profile.dailyCalories || 2300} kcal, ${prot}/${profile.dailyProteinG || 150}g proteínas.`,
+      `Hoje (${today}): ${cal}/${profile.dailyCalories || 2300} kcal, ${prot}/${profile.dailyProteinG || 150}g proteínas, ${todayWaterMl}/${waterGoalMl} ml de água.`,
       `Último treino: ${lastW ? `${lastW.title} (${lastW.date})` : 'nenhum registrado ainda'}.`,
       `Séries recentes registradas: ${recentSets || 'nenhuma série registrada ainda'}.`,
       profile.diabetesEnabled
@@ -169,6 +176,10 @@ export function CoachView({
           notes: 'Registrado via IA Coach',
         });
         executedSummary = `Glicemia registrada: ${act.glucoseMgDl} mg/dL`;
+      } else if (act && act.type === 'water' && act.waterMl && act.waterMl >= 50 && act.waterMl <= 5000) {
+        const addedMl = Math.round(act.waterMl);
+        await onAddWater(today, addedMl);
+        executedSummary = `Água adicionada: +${formatWaterMl(addedMl)}`;
       }
 
       if (res.newMemory && res.newMemory.fact && res.newMemory.fact.trim().length > 3) {

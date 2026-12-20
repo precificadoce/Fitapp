@@ -31,8 +31,9 @@ export interface TrainerProgramResult {
 }
 
 export interface ChatDetectedAction {
-  type: 'none' | 'weight' | 'meal' | 'workout' | 'glucose';
+  type: 'none' | 'weight' | 'meal' | 'workout' | 'glucose' | 'water';
   weightKg?: number;
+  waterMl?: number;
   title?: string;
   mealType?: MealType;
   calories?: number;

@@ -25,11 +25,12 @@ import type {
   MealEntry,
   UserGoal,
   UserProfile,
+  WaterLog,
   WorkoutPlan,
   WorkoutSession,
   WorkoutSet,
 } from '../types';
-import { estimateDailyTargets, GOAL_LABELS, IMAGES } from '../types';
+import { estimateDailyTargets, estimateDailyWaterMl, GOAL_LABELS, IMAGES } from '../types';
 
 interface ProfileViewProps {
   profile: UserProfile;
@@ -38,6 +39,7 @@ interface ProfileViewProps {
     sets: WorkoutSet[];
     plans: WorkoutPlan[];
     meals: MealEntry[];
+    waterLogs: WaterLog[];
     bodyLogs: BodyLog[];
     glucoseLogs: GlucoseLog[];
     chatMessages: ChatMessage[];
@@ -59,6 +61,9 @@ export function ProfileView({
   const [targetWeightKg, setTargetWeightKg] = useState(profile.targetWeightKg ?? 75);
   const [goal, setGoal] = useState<UserGoal>(profile.goal);
   const [weeklyFrequency, setWeeklyFrequency] = useState(profile.weeklyFrequency);
+  const [dailyWaterMl, setDailyWaterMl] = useState(
+    profile.dailyWaterMl ?? estimateDailyWaterMl(profile.currentWeightKg),
+  );
   const [limitations, setLimitations] = useState(profile.limitations || '');
   const [foodPreferences, setFoodPreferences] = useState(profile.foodPreferences || '');
   const [saving, setSaving] = useState(false);
@@ -114,6 +119,7 @@ export function ProfileView({
         targetWeightKg,
         goal,
         weeklyFrequency,
+        dailyWaterMl: Math.max(500, Math.min(10000, Math.round(dailyWaterMl || 2500))),
         limitations,
         foodPreferences,
         ...targets,
@@ -226,6 +232,18 @@ export function ProfileView({
               <div className="bg-[#1A1F27] border border-white/5 rounded-xl px-3.5 py-2.5 text-sm font-mono tabular-nums text-[#C8F135]">
                 {profile.dailyCalories || 2300} kcal · {profile.dailyProteinG || 150}g P
               </div>
+            </div>
+            <div className="space-y-1 sm:col-span-2">
+              <label className="text-xs text-[#9AA4B2]">Meta diária de água (ml)</label>
+              <input
+                className={`${inputCls} font-mono tabular-nums`}
+                type="number"
+                min={500}
+                max={10000}
+                step={100}
+                value={dailyWaterMl}
+                onChange={(e) => setDailyWaterMl(Number(e.target.value))}
+              />
             </div>
             <div className="space-y-1 sm:col-span-2">
               <label className="text-xs text-[#9AA4B2]">Restrições físicas</label>
@@ -413,7 +431,7 @@ export function ProfileView({
             </div>
             <h3 className="text-lg font-bold">Excluir todos os dados?</h3>
             <p className="text-xs text-[#9AA4B2] leading-relaxed">
-              Esta ação apaga permanentemente seu perfil, treinos, refeições, medidas, glicemias e histórico do IA Coach na nuvem.
+              Esta ação apaga permanentemente seu perfil, treinos, refeições, água, medidas, glicemias e histórico do IA Coach na nuvem.
             </p>
             <div className="flex gap-2.5 pt-1">
               <button
