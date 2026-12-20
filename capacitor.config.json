@@ -1,0 +1,13 @@
+{
+  "appId": "br.com.fittrack.ai",
+  "appName": "FITTRACK AI",
+  "webDir": "dist",
+  "bundledWebRuntime": false,
+  "server": {
+    "androidScheme": "https"
+  },
+  "android": {
+    "backgroundColor": "#090C10",
+    "allowMixedContent": false
+  }
+}

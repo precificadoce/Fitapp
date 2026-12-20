@@ -1,0 +1,564 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private user profile, training preferences, health goals, diabetes alert thresholds, and LGPD consent metadata.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "email": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "age": {
+          "type": "number"
+        },
+        "sex": {
+          "type": "string",
+          "enum": ["masculino", "feminino", "outro", "nao_informado"]
+        },
+        "heightCm": {
+          "type": "number"
+        },
+        "currentWeightKg": {
+          "type": "number"
+        },
+        "targetWeightKg": {
+          "type": "number"
+        },
+        "goal": {
+          "type": "string",
+          "enum": ["hipertrofia", "emagrecimento", "manutencao", "condicionamento"]
+        },
+        "experience": {
+          "type": "string",
+          "enum": ["iniciante", "intermediario", "avancado"]
+        },
+        "weeklyFrequency": {
+          "type": "number"
+        },
+        "equipment": {
+          "type": "string",
+          "maxLength": 240
+        },
+        "limitations": {
+          "type": "string",
+          "maxLength": 400
+        },
+        "foodPreferences": {
+          "type": "string",
+          "maxLength": 400
+        },
+        "activeSplit": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "planTier": {
+          "type": "string",
+          "enum": ["free", "premium"]
+        },
+        "dailyCalories": {
+          "type": "number"
+        },
+        "dailyProteinG": {
+          "type": "number"
+        },
+        "dailyCarbsG": {
+          "type": "number"
+        },
+        "dailyFatsG": {
+          "type": "number"
+        },
+        "diabetesEnabled": {
+          "type": "boolean"
+        },
+        "glucoseLowLimit": {
+          "type": "number"
+        },
+        "glucoseHighLimit": {
+          "type": "number"
+        },
+        "streakDays": {
+          "type": "number"
+        },
+        "onboardingCompleted": {
+          "type": "boolean"
+        },
+        "healthConsentAccepted": {
+          "type": "boolean"
+        },
+        "healthConsentAt": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "name",
+        "goal",
+        "experience",
+        "weeklyFrequency",
+        "planTier",
+        "diabetesEnabled",
+        "onboardingCompleted",
+        "healthConsentAccepted",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "WorkoutSession": {
+      "title": "WorkoutSession",
+      "description": "A scheduled or completed strength training session belonging to a user.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "date": {
+          "type": "string",
+          "maxLength": 16,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "splitTag": {
+          "type": "string",
+          "maxLength": 24
+        },
+        "muscleGroups": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "durationMin": {
+          "type": "number"
+        },
+        "estimatedKcal": {
+          "type": "number"
+        },
+        "rpe": {
+          "type": "number"
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 600
+        },
+        "status": {
+          "type": "string",
+          "enum": ["planned", "completed"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerId", "date", "title", "durationMin", "status", "createdAt", "updatedAt"]
+    },
+    "WorkoutSet": {
+      "title": "WorkoutSet",
+      "description": "Individual exercise set record with load, reps, rest, RPE, and muscle failure flag.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "workoutId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "date": {
+          "type": "string",
+          "maxLength": 16,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        },
+        "exerciseName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "muscleGroup": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "setNumber": {
+          "type": "number"
+        },
+        "weightKg": {
+          "type": "number"
+        },
+        "reps": {
+          "type": "number"
+        },
+        "restSec": {
+          "type": "number"
+        },
+        "rpe": {
+          "type": "number"
+        },
+        "toFailure": {
+          "type": "boolean"
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerId", "date", "exerciseName", "muscleGroup", "setNumber", "weightKg", "reps", "toFailure", "createdAt"]
+    },
+    "WorkoutPlan": {
+      "title": "WorkoutPlan",
+      "description": "Structured split program (ABC, ABCD, ABCDE, etc.) generated by user or AI trainer.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "splitType": {
+          "type": "string",
+          "maxLength": 30
+        },
+        "goal": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "summary": {
+          "type": "string",
+          "maxLength": 1200
+        },
+        "scheduleText": {
+          "type": "string",
+          "maxLength": 4000
+        },
+        "deloadNote": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "isActive": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerId", "name", "splitType", "scheduleText", "isActive", "createdAt", "updatedAt"]
+    },
+    "MealEntry": {
+      "title": "MealEntry",
+      "description": "Smart food diary entry with macro estimates and user-editable quantities.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "date": {
+          "type": "string",
+          "maxLength": 16,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        },
+        "mealType": {
+          "type": "string",
+          "enum": ["cafe", "almoco", "lanche", "jantar", "ceia"]
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 600
+        },
+        "totalCalories": {
+          "type": "number"
+        },
+        "totalProteinG": {
+          "type": "number"
+        },
+        "totalCarbsG": {
+          "type": "number"
+        },
+        "totalFatsG": {
+          "type": "number"
+        },
+        "isEstimated": {
+          "type": "boolean"
+        },
+        "estimationNote": {
+          "type": "string",
+          "maxLength": 400
+        },
+        "itemsSummary": {
+          "type": "string",
+          "maxLength": 1200
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "date",
+        "mealType",
+        "title",
+        "totalCalories",
+        "totalProteinG",
+        "totalCarbsG",
+        "totalFatsG",
+        "isEstimated",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "BodyLog": {
+      "title": "BodyLog",
+      "description": "Body weight and circumference tracking entry.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "date": {
+          "type": "string",
+          "maxLength": 16,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        },
+        "weightKg": {
+          "type": "number"
+        },
+        "waistCm": {
+          "type": "number"
+        },
+        "chestCm": {
+          "type": "number"
+        },
+        "armsCm": {
+          "type": "number"
+        },
+        "shouldersCm": {
+          "type": "number"
+        },
+        "thighsCm": {
+          "type": "number"
+        },
+        "calvesCm": {
+          "type": "number"
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 400
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerId", "date", "weightKg", "createdAt"]
+    },
+    "GlucoseLog": {
+      "title": "GlucoseLog",
+      "description": "Diabetes tracking entry recording blood glucose, meals/carbs, exercise context, and manual insulin log note (never AI-prescribed).",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "date": {
+          "type": "string",
+          "maxLength": 16,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        },
+        "time": {
+          "type": "string",
+          "maxLength": 10
+        },
+        "valueMgDl": {
+          "type": "number"
+        },
+        "context": {
+          "type": "string",
+          "enum": ["jejum", "pre_refeicao", "pos_refeicao", "pre_treino", "pos_treino", "dormir", "outro"]
+        },
+        "carbsG": {
+          "type": "number"
+        },
+        "exerciseNote": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "insulinNote": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "episodeType": {
+          "type": "string",
+          "enum": ["normal", "hypo", "hyper"]
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 400
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerId", "date", "time", "valueMgDl", "context", "episodeType", "createdAt"]
+    },
+    "ChatMessage": {
+      "title": "ChatMessage",
+      "description": "Continuous conversational coaching message history per user.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "role": {
+          "type": "string",
+          "enum": ["user", "assistant"]
+        },
+        "content": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4000
+        },
+        "actionSummary": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerId", "role", "content", "createdAt"]
+    },
+    "AiMemoryItem": {
+      "title": "AiMemoryItem",
+      "description": "Structured user memory fact used by the AI personal trainer for continuous context.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "category": {
+          "type": "string",
+          "enum": ["treino", "nutricao", "saude", "lesao", "preferencia", "rotina"]
+        },
+        "fact": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 300
+        },
+        "active": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerId", "category", "fact", "active", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "UserProfile" },
+      "description": "Private authenticated user profile, targets, diabetes alert settings, and LGPD consent."
+    },
+    "/users/{userId}/workouts/{workoutId}": {
+      "schema": { "$ref": "WorkoutSession" },
+      "description": "User's scheduled and completed workout sessions."
+    },
+    "/users/{userId}/workoutSets/{setId}": {
+      "schema": { "$ref": "WorkoutSet" },
+      "description": "User's exercise set logs for progressive overload tracking."
+    },
+    "/users/{userId}/workoutPlans/{planId}": {
+      "schema": { "$ref": "WorkoutPlan" },
+      "description": "User's split workout programs generated manually or via AI."
+    },
+    "/users/{userId}/meals/{mealId}": {
+      "schema": { "$ref": "MealEntry" },
+      "description": "User's daily smart nutrition diary records."
+    },
+    "/users/{userId}/bodyLogs/{logId}": {
+      "schema": { "$ref": "BodyLog" },
+      "description": "User's body weight and circumference history."
+    },
+    "/users/{userId}/glucoseLogs/{logId}": {
+      "schema": { "$ref": "GlucoseLog" },
+      "description": "User's manual blood glucose and diabetes diary logs."
+    },
+    "/users/{userId}/chatMessages/{messageId}": {
+      "schema": { "$ref": "ChatMessage" },
+      "description": "User's persistent conversational AI trainer chat history."
+    },
+    "/users/{userId}/aiMemories/{memoryId}": {
+      "schema": { "$ref": "AiMemoryItem" },
+      "description": "User's editable structured memory facts for AI continuity."
+    }
+  }
+}

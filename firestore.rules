@@ -1,0 +1,399 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Primitive Helpers ---
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isVerifiedOwner(userId) {
+      return isVerified() && request.auth.uid == userId;
+    }
+
+    function isOptionalString(data, field, maxLen) {
+      return !(field in data) || (data[field] is string && data[field].size() <= maxLen);
+    }
+
+    function isOptionalNumber(data, field, minVal, maxVal) {
+      return !(field in data) || (data[field] is number && data[field] >= minVal && data[field] <= maxVal);
+    }
+
+    function isDateString(val) {
+      return val is string && val.size() == 10 && val.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$');
+    }
+
+    function hasValidOwnerField(data, userId) {
+      return ('ownerId' in data) && data.ownerId is string && data.ownerId == request.auth.uid && data.ownerId == userId;
+    }
+
+    // --- Entity Validation Blueprints ---
+
+    function isValidUserProfile(data, userId) {
+      return hasValidOwnerField(data, userId)
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 100
+        && isOptionalString(data, 'email', 160)
+        && isOptionalNumber(data, 'age', 10, 120)
+        && (!('sex' in data) || data.sex in ['masculino', 'feminino', 'outro', 'nao_informado'])
+        && isOptionalNumber(data, 'heightCm', 80, 260)
+        && isOptionalNumber(data, 'currentWeightKg', 20, 350)
+        && isOptionalNumber(data, 'targetWeightKg', 20, 350)
+        && data.goal in ['hipertrofia', 'emagrecimento', 'manutencao', 'condicionamento']
+        && data.experience in ['iniciante', 'intermediario', 'avancado']
+        && data.weeklyFrequency is number && data.weeklyFrequency >= 1 && data.weeklyFrequency <= 7
+        && isOptionalString(data, 'equipment', 240)
+        && isOptionalString(data, 'limitations', 400)
+        && isOptionalString(data, 'foodPreferences', 400)
+        && isOptionalString(data, 'activeSplit', 40)
+        && data.planTier in ['free', 'premium']
+        && isOptionalNumber(data, 'dailyCalories', 800, 10000)
+        && isOptionalNumber(data, 'dailyProteinG', 20, 500)
+        && isOptionalNumber(data, 'dailyCarbsG', 10, 1200)
+        && isOptionalNumber(data, 'dailyFatsG', 10, 400)
+        && data.diabetesEnabled is bool
+        && isOptionalNumber(data, 'glucoseLowLimit', 40, 120)
+        && isOptionalNumber(data, 'glucoseHighLimit', 130, 400)
+        && isOptionalNumber(data, 'streakDays', 0, 10000)
+        && data.onboardingCompleted is bool
+        && data.healthConsentAccepted is bool
+        && isOptionalString(data, 'healthConsentAt', 40)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidWorkoutSession(data, userId) {
+      return hasValidOwnerField(data, userId)
+        && isDateString(data.date)
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 100
+        && isOptionalString(data, 'splitTag', 24)
+        && isOptionalString(data, 'muscleGroups', 160)
+        && data.durationMin is number && data.durationMin >= 1 && data.durationMin <= 480
+        && isOptionalNumber(data, 'estimatedKcal', 0, 6000)
+        && isOptionalNumber(data, 'rpe', 1, 10)
+        && isOptionalString(data, 'notes', 600)
+        && data.status in ['planned', 'completed']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidWorkoutSet(data, userId) {
+      return hasValidOwnerField(data, userId)
+        && isOptionalString(data, 'workoutId', 128)
+        && isDateString(data.date)
+        && data.exerciseName is string && data.exerciseName.size() >= 1 && data.exerciseName.size() <= 100
+        && data.muscleGroup is string && data.muscleGroup.size() >= 1 && data.muscleGroup.size() <= 40
+        && data.setNumber is number && data.setNumber >= 1 && data.setNumber <= 50
+        && data.weightKg is number && data.weightKg >= 0 && data.weightKg <= 1000
+        && data.reps is number && data.reps >= 0 && data.reps <= 500
+        && isOptionalNumber(data, 'restSec', 0, 1800)
+        && isOptionalNumber(data, 'rpe', 1, 10)
+        && data.toFailure is bool
+        && isOptionalString(data, 'notes', 300)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidWorkoutPlan(data, userId) {
+      return hasValidOwnerField(data, userId)
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 120
+        && data.splitType is string && data.splitType.size() >= 1 && data.splitType.size() <= 30
+        && isOptionalString(data, 'goal', 40)
+        && isOptionalString(data, 'summary', 1200)
+        && data.scheduleText is string && data.scheduleText.size() >= 1 && data.scheduleText.size() <= 4000
+        && isOptionalString(data, 'deloadNote', 500)
+        && data.isActive is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidMealEntry(data, userId) {
+      return hasValidOwnerField(data, userId)
+        && isDateString(data.date)
+        && data.mealType in ['cafe', 'almoco', 'lanche', 'jantar', 'ceia']
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 120
+        && isOptionalString(data, 'description', 600)
+        && data.totalCalories is number && data.totalCalories >= 0 && data.totalCalories <= 10000
+        && data.totalProteinG is number && data.totalProteinG >= 0 && data.totalProteinG <= 500
+        && data.totalCarbsG is number && data.totalCarbsG >= 0 && data.totalCarbsG <= 1000
+        && data.totalFatsG is number && data.totalFatsG >= 0 && data.totalFatsG <= 500
+        && data.isEstimated is bool
+        && isOptionalString(data, 'estimationNote', 400)
+        && isOptionalString(data, 'itemsSummary', 1200)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidBodyLog(data, userId) {
+      return hasValidOwnerField(data, userId)
+        && isDateString(data.date)
+        && data.weightKg is number && data.weightKg >= 20 && data.weightKg <= 350
+        && isOptionalNumber(data, 'waistCm', 30, 250)
+        && isOptionalNumber(data, 'chestCm', 40, 250)
+        && isOptionalNumber(data, 'armsCm', 12, 100)
+        && isOptionalNumber(data, 'shouldersCm', 50, 250)
+        && isOptionalNumber(data, 'thighsCm', 20, 150)
+        && isOptionalNumber(data, 'calvesCm', 15, 100)
+        && isOptionalString(data, 'notes', 400)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidGlucoseLog(data, userId) {
+      return hasValidOwnerField(data, userId)
+        && isDateString(data.date)
+        && data.time is string && data.time.size() >= 4 && data.time.size() <= 10
+        && data.valueMgDl is number && data.valueMgDl >= 20 && data.valueMgDl <= 800
+        && data.context in ['jejum', 'pre_refeicao', 'pos_refeicao', 'pre_treino', 'pos_treino', 'dormir', 'outro']
+        && isOptionalNumber(data, 'carbsG', 0, 500)
+        && isOptionalString(data, 'exerciseNote', 200)
+        && isOptionalString(data, 'insulinNote', 200)
+        && data.episodeType in ['normal', 'hypo', 'hyper']
+        && isOptionalString(data, 'notes', 400)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidChatMessage(data, userId) {
+      return hasValidOwnerField(data, userId)
+        && data.role in ['user', 'assistant']
+        && data.content is string && data.content.size() >= 1 && data.content.size() <= 4000
+        && isOptionalString(data, 'actionSummary', 300)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidAiMemoryItem(data, userId) {
+      return hasValidOwnerField(data, userId)
+        && data.category in ['treino', 'nutricao', 'saude', 'lesao', 'preferencia', 'rotina']
+        && data.fact is string && data.fact.size() >= 1 && data.fact.size() <= 300
+        && data.active is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // --- User Profile (PII & Health Data Strictly Owner-Only) ---
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if false;
+
+      allow create: if isValidId(userId)
+        && isVerifiedOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().keys().hasAll(['ownerId', 'name', 'goal', 'experience', 'weeklyFrequency', 'planTier', 'diabetesEnabled', 'onboardingCompleted', 'healthConsentAccepted', 'createdAt', 'updatedAt'])
+        && incoming().keys().hasOnly(['ownerId', 'name', 'email', 'age', 'sex', 'heightCm', 'currentWeightKg', 'targetWeightKg', 'goal', 'experience', 'weeklyFrequency', 'equipment', 'limitations', 'foodPreferences', 'activeSplit', 'planTier', 'dailyCalories', 'dailyProteinG', 'dailyCarbsG', 'dailyFatsG', 'diabetesEnabled', 'glucoseLowLimit', 'glucoseHighLimit', 'streakDays', 'onboardingCompleted', 'healthConsentAccepted', 'healthConsentAt', 'createdAt', 'updatedAt'])
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isValidId(userId)
+        && isVerifiedOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'email', 'age', 'sex', 'heightCm', 'currentWeightKg', 'targetWeightKg', 'goal', 'experience', 'weeklyFrequency', 'equipment', 'limitations', 'foodPreferences', 'activeSplit', 'planTier', 'dailyCalories', 'dailyProteinG', 'dailyCarbsG', 'dailyFatsG', 'diabetesEnabled', 'glucoseLowLimit', 'glucoseHighLimit', 'streakDays', 'onboardingCompleted', 'healthConsentAccepted', 'healthConsentAt', 'updatedAt']);
+
+      allow delete: if isValidId(userId) && isVerifiedOwner(userId);
+
+      // --- Workouts Subcollection ---
+      match /workouts/{workoutId} {
+        allow get: if isValidId(userId) && isValidId(workoutId) && isOwner(userId);
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+
+        allow create: if isValidId(userId) && isValidId(workoutId)
+          && isVerifiedOwner(userId)
+          && isValidWorkoutSession(incoming(), userId)
+          && incoming().keys().hasAll(['ownerId', 'date', 'title', 'durationMin', 'status', 'createdAt', 'updatedAt'])
+          && incoming().keys().hasOnly(['ownerId', 'date', 'title', 'splitTag', 'muscleGroups', 'durationMin', 'estimatedKcal', 'rpe', 'notes', 'status', 'createdAt', 'updatedAt'])
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+
+        allow update: if isValidId(userId) && isValidId(workoutId)
+          && isVerifiedOwner(userId)
+          && isValidWorkoutSession(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['date', 'title', 'splitTag', 'muscleGroups', 'durationMin', 'estimatedKcal', 'rpe', 'notes', 'status', 'updatedAt']);
+
+        allow delete: if isValidId(userId) && isValidId(workoutId) && isVerifiedOwner(userId);
+      }
+
+      // --- Workout Sets Subcollection ---
+      match /workoutSets/{setId} {
+        allow get: if isValidId(userId) && isValidId(setId) && isOwner(userId);
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+
+        allow create: if isValidId(userId) && isValidId(setId)
+          && isVerifiedOwner(userId)
+          && isValidWorkoutSet(incoming(), userId)
+          && incoming().keys().hasAll(['ownerId', 'date', 'exerciseName', 'muscleGroup', 'setNumber', 'weightKg', 'reps', 'toFailure', 'createdAt'])
+          && incoming().keys().hasOnly(['ownerId', 'workoutId', 'date', 'exerciseName', 'muscleGroup', 'setNumber', 'weightKg', 'reps', 'restSec', 'rpe', 'toFailure', 'notes', 'createdAt'])
+          && incoming().createdAt == request.time;
+
+        allow update: if isValidId(userId) && isValidId(setId)
+          && isVerifiedOwner(userId)
+          && isValidWorkoutSet(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().diff(existing()).affectedKeys().hasOnly(['workoutId', 'date', 'exerciseName', 'muscleGroup', 'setNumber', 'weightKg', 'reps', 'restSec', 'rpe', 'toFailure', 'notes']);
+
+        allow delete: if isValidId(userId) && isValidId(setId) && isVerifiedOwner(userId);
+      }
+
+      // --- Workout Plans Subcollection ---
+      match /workoutPlans/{planId} {
+        allow get: if isValidId(userId) && isValidId(planId) && isOwner(userId);
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+
+        allow create: if isValidId(userId) && isValidId(planId)
+          && isVerifiedOwner(userId)
+          && isValidWorkoutPlan(incoming(), userId)
+          && incoming().keys().hasAll(['ownerId', 'name', 'splitType', 'scheduleText', 'isActive', 'createdAt', 'updatedAt'])
+          && incoming().keys().hasOnly(['ownerId', 'name', 'splitType', 'goal', 'summary', 'scheduleText', 'deloadNote', 'isActive', 'createdAt', 'updatedAt'])
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+
+        allow update: if isValidId(userId) && isValidId(planId)
+          && isVerifiedOwner(userId)
+          && isValidWorkoutPlan(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'splitType', 'goal', 'summary', 'scheduleText', 'deloadNote', 'isActive', 'updatedAt']);
+
+        allow delete: if isValidId(userId) && isValidId(planId) && isVerifiedOwner(userId);
+      }
+
+      // --- Meals Subcollection ---
+      match /meals/{mealId} {
+        allow get: if isValidId(userId) && isValidId(mealId) && isOwner(userId);
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+
+        allow create: if isValidId(userId) && isValidId(mealId)
+          && isVerifiedOwner(userId)
+          && isValidMealEntry(incoming(), userId)
+          && incoming().keys().hasAll(['ownerId', 'date', 'mealType', 'title', 'totalCalories', 'totalProteinG', 'totalCarbsG', 'totalFatsG', 'isEstimated', 'createdAt', 'updatedAt'])
+          && incoming().keys().hasOnly(['ownerId', 'date', 'mealType', 'title', 'description', 'totalCalories', 'totalProteinG', 'totalCarbsG', 'totalFatsG', 'isEstimated', 'estimationNote', 'itemsSummary', 'createdAt', 'updatedAt'])
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+
+        allow update: if isValidId(userId) && isValidId(mealId)
+          && isVerifiedOwner(userId)
+          && isValidMealEntry(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['date', 'mealType', 'title', 'description', 'totalCalories', 'totalProteinG', 'totalCarbsG', 'totalFatsG', 'isEstimated', 'estimationNote', 'itemsSummary', 'updatedAt']);
+
+        allow delete: if isValidId(userId) && isValidId(mealId) && isVerifiedOwner(userId);
+      }
+
+      // --- Body Logs Subcollection ---
+      match /bodyLogs/{logId} {
+        allow get: if isValidId(userId) && isValidId(logId) && isOwner(userId);
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+
+        allow create: if isValidId(userId) && isValidId(logId)
+          && isVerifiedOwner(userId)
+          && isValidBodyLog(incoming(), userId)
+          && incoming().keys().hasAll(['ownerId', 'date', 'weightKg', 'createdAt'])
+          && incoming().keys().hasOnly(['ownerId', 'date', 'weightKg', 'waistCm', 'chestCm', 'armsCm', 'shouldersCm', 'thighsCm', 'calvesCm', 'notes', 'createdAt'])
+          && incoming().createdAt == request.time;
+
+        allow update: if isValidId(userId) && isValidId(logId)
+          && isVerifiedOwner(userId)
+          && isValidBodyLog(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().diff(existing()).affectedKeys().hasOnly(['date', 'weightKg', 'waistCm', 'chestCm', 'armsCm', 'shouldersCm', 'thighsCm', 'calvesCm', 'notes']);
+
+        allow delete: if isValidId(userId) && isValidId(logId) && isVerifiedOwner(userId);
+      }
+
+      // --- Glucose Logs Subcollection (Diabetes Mode) ---
+      match /glucoseLogs/{logId} {
+        allow get: if isValidId(userId) && isValidId(logId) && isOwner(userId);
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+
+        allow create: if isValidId(userId) && isValidId(logId)
+          && isVerifiedOwner(userId)
+          && isValidGlucoseLog(incoming(), userId)
+          && incoming().keys().hasAll(['ownerId', 'date', 'time', 'valueMgDl', 'context', 'episodeType', 'createdAt'])
+          && incoming().keys().hasOnly(['ownerId', 'date', 'time', 'valueMgDl', 'context', 'carbsG', 'exerciseNote', 'insulinNote', 'episodeType', 'notes', 'createdAt'])
+          && incoming().createdAt == request.time;
+
+        allow update: if isValidId(userId) && isValidId(logId)
+          && isVerifiedOwner(userId)
+          && isValidGlucoseLog(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().diff(existing()).affectedKeys().hasOnly(['date', 'time', 'valueMgDl', 'context', 'carbsG', 'exerciseNote', 'insulinNote', 'episodeType', 'notes']);
+
+        allow delete: if isValidId(userId) && isValidId(logId) && isVerifiedOwner(userId);
+      }
+
+      // --- AI Chat Messages Subcollection ---
+      match /chatMessages/{messageId} {
+        allow get: if isValidId(userId) && isValidId(messageId) && isOwner(userId);
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+
+        allow create: if isValidId(userId) && isValidId(messageId)
+          && isVerifiedOwner(userId)
+          && isValidChatMessage(incoming(), userId)
+          && incoming().keys().hasAll(['ownerId', 'role', 'content', 'createdAt'])
+          && incoming().keys().hasOnly(['ownerId', 'role', 'content', 'actionSummary', 'createdAt'])
+          && incoming().createdAt == request.time;
+
+        allow update: if false;
+
+        allow delete: if isValidId(userId) && isValidId(messageId) && isVerifiedOwner(userId);
+      }
+
+      // --- AI Structured Memory Subcollection ---
+      match /aiMemories/{memoryId} {
+        allow get: if isValidId(userId) && isValidId(memoryId) && isOwner(userId);
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+
+        allow create: if isValidId(userId) && isValidId(memoryId)
+          && isVerifiedOwner(userId)
+          && isValidAiMemoryItem(incoming(), userId)
+          && incoming().keys().hasAll(['ownerId', 'category', 'fact', 'active', 'createdAt', 'updatedAt'])
+          && incoming().keys().hasOnly(['ownerId', 'category', 'fact', 'active', 'createdAt', 'updatedAt'])
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+
+        allow update: if isValidId(userId) && isValidId(memoryId)
+          && isVerifiedOwner(userId)
+          && isValidAiMemoryItem(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['category', 'fact', 'active', 'updatedAt']);
+
+        allow delete: if isValidId(userId) && isValidId(memoryId) && isVerifiedOwner(userId);
+      }
+    }
+  }
+}
