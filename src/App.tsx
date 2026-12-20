@@ -1,5 +1,5 @@
 import { useEffect, useState, useCallback, useRef } from 'react';
-import { onAuthStateChanged, signOut, type User } from 'firebase/auth';
+import { onAuthStateChanged, getRedirectResult, signOut, type User } from 'firebase/auth';
 import {
   Home,
   Dumbbell,
@@ -66,7 +66,7 @@ import type {
   WorkoutSession,
   WorkoutSet,
 } from './types';
-import { IMAGES } from './types';
+import { getTodayIso, IMAGES } from './types';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { AuthScreen } from './components/AuthScreen';
 import { OnboardingModal } from './components/OnboardingModal';
@@ -80,8 +80,85 @@ import { ProfileView } from './components/ProfileView';
 import { PWAInstallButton } from './components/PWAInstallButton';
 import { OfflineBanner } from './components/OfflineBanner';
 
+const LOCAL_UID = 'local_offline_user';
+
+function isCapacitorNative(): boolean {
+  if (typeof window === 'undefined') return false;
+  const cap = (window as unknown as { Capacitor?: { isNativePlatform?: () => boolean } }).Capacitor;
+  return Boolean(cap?.isNativePlatform?.());
+}
+
+function buildLocalSampleSeed(uid: string) {
+  const today = getTodayIso();
+  const dOffset = (daysAgo: number) => {
+    const dt = new Date();
+    dt.setDate(dt.getDate() - daysAgo);
+    return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
+  };
+  return {
+    workouts: [
+      {
+        id: 'local_seed_w1',
+        ownerId: uid,
+        date: today,
+        title: 'Superiores A — Peito, Ombro e Tríceps',
+        splitTag: 'ABC',
+        muscleGroups: 'Peito, Ombros, Tríceps',
+        durationMin: 55,
+        estimatedKcal: 360,
+        rpe: 8,
+        notes: 'Boa progressão no supino reto.',
+        status: 'completed' as const,
+      },
+    ],
+    sets: [
+      { id: 'local_seed_s1', ownerId: uid, workoutId: 'local_seed_w1', date: dOffset(7), exerciseName: 'Supino reto', muscleGroup: 'Peito', setNumber: 1, weightKg: 76, reps: 6, restSec: 120, rpe: 7.5, toFailure: false, notes: '' },
+      { id: 'local_seed_s2', ownerId: uid, workoutId: 'local_seed_w1', date: today, exerciseName: 'Supino reto', muscleGroup: 'Peito', setNumber: 1, weightKg: 80, reps: 6, restSec: 120, rpe: 8, toFailure: false, notes: '' },
+      { id: 'local_seed_s3', ownerId: uid, workoutId: 'local_seed_w1', date: today, exerciseName: 'Supino reto', muscleGroup: 'Peito', setNumber: 2, weightKg: 80, reps: 6, restSec: 120, rpe: 8.5, toFailure: false, notes: '' },
+      { id: 'local_seed_s4', ownerId: uid, workoutId: 'local_seed_w1', date: today, exerciseName: 'Supino reto', muscleGroup: 'Peito', setNumber: 3, weightKg: 86, reps: 4, restSec: 150, rpe: 9.5, toFailure: true, notes: '' },
+    ],
+    meals: [
+      {
+        id: 'local_seed_m1',
+        ownerId: uid,
+        date: today,
+        mealType: 'cafe' as const,
+        title: 'Tapioca com ovos e leite',
+        description: '100 g de tapioca, 2 ovos e 300 ml de leite integral',
+        totalCalories: 590,
+        totalProteinG: 26,
+        totalCarbsG: 66,
+        totalFatsG: 23,
+        isEstimated: true,
+        estimationNote: 'Valores aproximados; variam conforme marca da goma, leite e preparo.',
+        itemsSummary: 'Tapioca (100g), Ovos (2 un), Leite (300ml)',
+      },
+      {
+        id: 'local_seed_m2',
+        ownerId: uid,
+        date: today,
+        mealType: 'almoco' as const,
+        title: 'Frango grelhado com arroz',
+        description: '200 g de arroz cozido, 150 g de peito de frango e brócolis',
+        totalCalories: 530,
+        totalProteinG: 49,
+        totalCarbsG: 58,
+        totalFatsG: 8,
+        isEstimated: true,
+        estimationNote: 'Estimativa aproximada sem considerar azeite extra no preparo.',
+        itemsSummary: 'Arroz branco (200g), Peito de frango (150g), Brócolis (80g)',
+      },
+    ],
+    bodyLogs: [
+      { id: 'local_seed_b1', ownerId: uid, date: dOffset(7), weightKg: 75.4, waistCm: 83.5, chestCm: 99, armsCm: 36, notes: 'Semana anterior' },
+      { id: 'local_seed_b2', ownerId: uid, date: today, weightKg: 74.8, waistCm: 82.8, chestCm: 99.5, armsCm: 36.2, notes: 'Medição matinal em jejum' },
+    ],
+  };
+}
+
 function FittrackApp() {
   const isOnline = useOnlineStatus();
+  const nativeApp = isCapacitorNative();
   const [authReady, setAuthReady] = useState(false);
   const [user, setUser] = useState<User | null>(null);
   const [offlineUid, setOfflineUid] = useState<string | null>(null);
@@ -107,29 +184,31 @@ function FittrackApp() {
   const [seeding, setSeeding] = useState(false);
 
   const activeUid = user?.uid || offlineUid;
+  const isLocalOnlyMode = !user && activeUid === LOCAL_UID;
 
-  // Hydrate offline snapshot right away if booting offline
+  // Hydrate offline snapshot on boot (supports both previously synced accounts AND local offline APK mode)
   useEffect(() => {
-    if (typeof navigator !== 'undefined' && !navigator.onLine) {
-      const lastUid = getLastCachedUid();
-      if (lastUid) {
-        const snap = loadOfflineSnapshot(lastUid);
-        if (snap?.profile) {
-          setOfflineUid(lastUid);
-          setProfile(snap.profile);
-          setWorkouts(snap.workouts);
-          setSets(snap.sets);
-          setPlans(snap.plans);
-          setMeals(snap.meals);
-          setBodyLogs(snap.bodyLogs);
-          setGlucoseLogs(snap.glucoseLogs);
-          setChatMessages(snap.chatMessages);
-          setMemories(snap.memories);
-          setPendingCount(loadPendingQueue(lastUid).length);
-        }
+    const lastUid = getLastCachedUid();
+    if (lastUid && (lastUid === LOCAL_UID || !navigator.onLine)) {
+      const snap = loadOfflineSnapshot(lastUid);
+      if (snap?.profile) {
+        setOfflineUid(lastUid);
+        setProfile(snap.profile);
+        setWorkouts(snap.workouts);
+        setSets(snap.sets);
+        setPlans(snap.plans);
+        setMeals(snap.meals);
+        setBodyLogs(snap.bodyLogs);
+        setGlucoseLogs(snap.glucoseLogs);
+        setChatMessages(snap.chatMessages);
+        setMemories(snap.memories);
+        setPendingCount(loadPendingQueue(lastUid).length);
       }
     }
     void testConnection();
+    void getRedirectResult(auth).catch(() => {
+      // Ignore redirect errors when no redirect flow was active
+    });
     const unsub = onAuthStateChanged(auth, (nextUser) => {
       setUser(nextUser);
       setAuthReady(true);
@@ -158,7 +237,6 @@ function FittrackApp() {
     setLoadError('');
     setPendingCount(loadPendingQueue(uid).length);
 
-    // Load local snapshot first for instant rendering
     const cached = loadOfflineSnapshot(uid);
     if (cached?.profile) {
       setProfile(cached.profile);
@@ -172,7 +250,7 @@ function FittrackApp() {
       setMemories(cached.memories);
     }
 
-    if (typeof navigator !== 'undefined' && !navigator.onLine) {
+    if (uid === LOCAL_UID || (typeof navigator !== 'undefined' && !navigator.onLine)) {
       setLoadingData(false);
       return;
     }
@@ -209,10 +287,9 @@ function FittrackApp() {
     }
   }, []);
 
-  // Flush pending offline writes once device is back online & signed in
   const flushOfflineQueue = useCallback(
     async (uid: string) => {
-      if (flushingRef.current) return;
+      if (flushingRef.current || uid === LOCAL_UID) return;
       const queue = loadPendingQueue(uid);
       if (queue.length === 0) return;
 
@@ -258,24 +335,59 @@ function FittrackApp() {
     if (authReady && user) {
       setOfflineUid(null);
       void loadAllData(user.uid);
-    } else if (authReady && !user && !offlineUid) {
-      setProfile(null);
-      setWorkouts([]);
-      setSets([]);
-      setPlans([]);
-      setMeals([]);
-      setBodyLogs([]);
-      setGlucoseLogs([]);
-      setChatMessages([]);
-      setMemories([]);
     }
-  }, [authReady, user, offlineUid, loadAllData]);
+  }, [authReady, user, loadAllData]);
 
   useEffect(() => {
     if (isOnline && user?.uid && pendingCount > 0) {
       void flushOfflineQueue(user.uid);
     }
   }, [isOnline, user?.uid, pendingCount, flushOfflineQueue]);
+
+  const handleContinueOffline = () => {
+    const existingSnap = loadOfflineSnapshot(LOCAL_UID);
+    setOfflineUid(LOCAL_UID);
+    if (existingSnap?.profile) {
+      setProfile(existingSnap.profile);
+      setWorkouts(existingSnap.workouts);
+      setSets(existingSnap.sets);
+      setPlans(existingSnap.plans);
+      setMeals(existingSnap.meals);
+      setBodyLogs(existingSnap.bodyLogs);
+      setGlucoseLogs(existingSnap.glucoseLogs);
+      setChatMessages(existingSnap.chatMessages);
+      setMemories(existingSnap.memories);
+    } else {
+      setProfile({
+        ownerId: LOCAL_UID,
+        name: 'Atleta',
+        email: '',
+        age: 28,
+        sex: 'masculino',
+        heightCm: 175,
+        currentWeightKg: 75,
+        targetWeightKg: 78,
+        goal: 'hipertrofia',
+        experience: 'intermediario',
+        weeklyFrequency: 4,
+        equipment: 'Academia completa',
+        limitations: '',
+        foodPreferences: 'Arroz, feijão, frango, ovos, tapioca',
+        activeSplit: 'ABC',
+        planTier: 'free',
+        dailyCalories: 2450,
+        dailyProteinG: 145,
+        dailyCarbsG: 295,
+        dailyFatsG: 68,
+        diabetesEnabled: false,
+        glucoseLowLimit: 70,
+        glucoseHighLimit: 180,
+        streakDays: 0,
+        onboardingCompleted: false,
+        healthConsentAccepted: false,
+      });
+    }
+  };
 
   if (!authReady && !profile) {
     return (
@@ -305,8 +417,8 @@ function FittrackApp() {
     );
   }
 
-  if (!user && !profile) {
-    return <AuthScreen />;
+  if (!activeUid && !profile) {
+    return <AuthScreen onContinueOffline={handleContinueOffline} />;
   }
 
   if (loadError && user) {
@@ -315,64 +427,102 @@ function FittrackApp() {
         <div className="max-w-md w-full bg-[#13171D] rounded-3xl p-6 border border-white/10 text-center space-y-4">
           <h2 className="text-lg font-bold">Não foi possível conectar aos seus dados</h2>
           <p className="text-xs text-[#9AA4B2] break-words">{loadError.slice(0, 220)}</p>
-          <button
-            type="button"
-            onClick={() => void loadAllData(user.uid)}
-            className="px-5 py-2.5 rounded-xl bg-[#C8F135] text-[#090C10] text-xs font-bold"
-          >
-            Tentar novamente
-          </button>
+          <div className="flex flex-col gap-2">
+            <button
+              type="button"
+              onClick={() => void loadAllData(user.uid)}
+              className="px-5 py-2.5 rounded-xl bg-[#C8F135] text-[#090C10] text-xs font-bold"
+            >
+              Tentar novamente
+            </button>
+            <button
+              type="button"
+              onClick={handleContinueOffline}
+              className="px-5 py-2.5 rounded-xl bg-[#1A1F27] text-[#CBD3DE] text-xs font-semibold border border-white/10"
+            >
+              Usar offline neste aparelho
+            </button>
+          </div>
         </div>
       </div>
     );
   }
 
   if (!profile || !profile.onboardingCompleted) {
-    if (!user) return <AuthScreen />;
     return (
       <OnboardingModal
-        defaultName={user.displayName || 'Atleta'}
-        defaultEmail={user.email || ''}
+        defaultName={user?.displayName || profile?.name || 'Atleta'}
+        defaultEmail={user?.email || ''}
         onSave={async (newProfile) => {
-          await createUserProfile(user.uid, newProfile);
-          await loadAllData(user.uid);
+          if (user && isOnline) {
+            await createUserProfile(user.uid, newProfile);
+            await loadAllData(user.uid);
+          } else {
+            const localProf: UserProfile = {
+              ownerId: LOCAL_UID,
+              ...newProfile,
+            };
+            setOfflineUid(LOCAL_UID);
+            setProfile(localProf);
+            saveOfflineSnapshot(LOCAL_UID, {
+              profile: localProf,
+              workouts,
+              sets,
+              plans,
+              meals,
+              bodyLogs,
+              glucoseLogs,
+              chatMessages,
+              memories,
+            });
+          }
         }}
       />
     );
   }
 
   const uid = activeUid || profile.ownerId;
+  const canUseCloud = Boolean(user && isOnline && !isLocalOnlyMode);
 
   const refreshProfile = async () => {
-    if (!isOnline || !user) return;
+    if (!canUseCloud) return;
     const p = await getUserProfile(uid);
     if (p) setProfile(p);
   };
 
   const handleSeedDemo = async () => {
-    if (!isOnline || !user) return;
     setSeeding(true);
     try {
-      await seedSampleRecords(uid);
-      await loadAllData(uid);
+      if (canUseCloud) {
+        await seedSampleRecords(uid);
+        await loadAllData(uid);
+      } else {
+        const sample = buildLocalSampleSeed(uid);
+        setWorkouts(sample.workouts);
+        setSets(sample.sets);
+        setMeals(sample.meals);
+        setBodyLogs(sample.bodyLogs);
+      }
     } finally {
       setSeeding(false);
     }
   };
 
   const handleAddWorkout = async (input: Omit<WorkoutSession, 'id' | 'ownerId' | 'createdAt' | 'updatedAt'>) => {
-    if (!isOnline || !user) {
+    if (!canUseCloud) {
       const tempId = `local_w_${Date.now()}`;
       const localItem: WorkoutSession = { id: tempId, ownerId: uid, ...input };
       setWorkouts((prev) => [localItem, ...prev]);
-      const q = enqueueOfflineOp(uid, {
-        id: `op_${Date.now()}`,
-        type: 'addWorkout',
-        tempId,
-        payload: input,
-        queuedAt: new Date().toISOString(),
-      });
-      setPendingCount(q.length);
+      if (!isLocalOnlyMode) {
+        const q = enqueueOfflineOp(uid, {
+          id: `op_${Date.now()}`,
+          type: 'addWorkout',
+          tempId,
+          payload: input,
+          queuedAt: new Date().toISOString(),
+        });
+        setPendingCount(q.length);
+      }
       return tempId;
     }
     const id = await addWorkout(uid, input);
@@ -381,18 +531,20 @@ function FittrackApp() {
   };
 
   const handleAddSet = async (input: Omit<WorkoutSet, 'id' | 'ownerId' | 'createdAt'>) => {
-    if (!isOnline || !user) {
+    if (!canUseCloud) {
       const tempId = `local_s_${Date.now()}`;
       const localItem: WorkoutSet = { id: tempId, ownerId: uid, ...input };
       setSets((prev) => [localItem, ...prev]);
-      const q = enqueueOfflineOp(uid, {
-        id: `op_${Date.now()}`,
-        type: 'addSet',
-        tempId,
-        payload: input,
-        queuedAt: new Date().toISOString(),
-      });
-      setPendingCount(q.length);
+      if (!isLocalOnlyMode) {
+        const q = enqueueOfflineOp(uid, {
+          id: `op_${Date.now()}`,
+          type: 'addSet',
+          tempId,
+          payload: input,
+          queuedAt: new Date().toISOString(),
+        });
+        setPendingCount(q.length);
+      }
       return tempId;
     }
     const id = await addWorkoutSet(uid, input);
@@ -401,19 +553,21 @@ function FittrackApp() {
   };
 
   const handleAddBodyLog = async (input: Omit<BodyLog, 'id' | 'ownerId' | 'createdAt'>) => {
-    if (!isOnline || !user) {
+    if (!canUseCloud) {
       const tempId = `local_b_${Date.now()}`;
       const localItem: BodyLog = { id: tempId, ownerId: uid, ...input };
       setBodyLogs((prev) => [localItem, ...prev]);
       setProfile((prev) => (prev ? { ...prev, currentWeightKg: input.weightKg } : prev));
-      const q = enqueueOfflineOp(uid, {
-        id: `op_${Date.now()}`,
-        type: 'addBodyLog',
-        tempId,
-        payload: input,
-        queuedAt: new Date().toISOString(),
-      });
-      setPendingCount(q.length);
+      if (!isLocalOnlyMode) {
+        const q = enqueueOfflineOp(uid, {
+          id: `op_${Date.now()}`,
+          type: 'addBodyLog',
+          tempId,
+          payload: input,
+          queuedAt: new Date().toISOString(),
+        });
+        setPendingCount(q.length);
+      }
       return tempId;
     }
     const id = await addBodyLog(uid, input);
@@ -478,7 +632,7 @@ function FittrackApp() {
             })}
           </nav>
 
-          <PWAInstallButton fullWidth />
+          {!nativeApp && <PWAInstallButton fullWidth />}
         </div>
 
         <button
@@ -495,7 +649,7 @@ function FittrackApp() {
           <div className="min-w-0">
             <p className="text-xs font-bold truncate">{profile.name}</p>
             <p className="text-[11px] text-[#8E99A8] truncate">
-              {isOnline ? (profile.planTier === 'premium' ? 'Plano Premium' : 'Online') : 'Offline'}
+              {isLocalOnlyMode ? 'Salvo no aparelho' : isOnline ? 'Online' : 'Offline'}
             </p>
           </div>
         </button>
@@ -503,8 +657,8 @@ function FittrackApp() {
 
       {/* Main Content Area */}
       <div className="flex-1 flex flex-col min-w-0">
-        {/* Compact Mobile Top Bar (strictly <= 56px tall) */}
-        <header className="lg:hidden sticky top-0 z-30 h-14 px-4 bg-[#090C10]/90 backdrop-blur-md border-b border-white/5 flex items-center justify-between gap-2">
+        {/* Compact Mobile Top Bar with safe-area padding */}
+        <header className="lg:hidden sticky top-0 z-30 min-h-14 pt-safe pb-2 px-4 bg-[#090C10]/90 backdrop-blur-md border-b border-white/5 flex items-center justify-between gap-2">
           <button
             type="button"
             onClick={() => setActiveTab('home')}
@@ -517,7 +671,7 @@ function FittrackApp() {
           </button>
 
           <div className="flex items-center gap-2 shrink-0">
-            <PWAInstallButton compact />
+            {!nativeApp && <PWAInstallButton compact />}
             {profile.diabetesEnabled && (
               <button
                 type="button"
@@ -548,7 +702,7 @@ function FittrackApp() {
           </div>
         </header>
 
-        <main className="flex-1 w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 pb-24 lg:pb-10">
+        <main className="flex-1 w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-5 pb-28 lg:pb-10">
           <OfflineBanner
             isOnline={isOnline}
             pendingCount={pendingCount}
@@ -580,31 +734,36 @@ function FittrackApp() {
               onAddWorkout={handleAddWorkout}
               onToggleWorkoutStatus={async (id, status) => {
                 setWorkouts((prev) => prev.map((w) => (w.id === id ? { ...w, status } : w)));
-                if (isOnline && user && !id.startsWith('local_')) {
+                if (canUseCloud && !id.startsWith('local_')) {
                   await updateWorkoutStatus(uid, id, status);
                 }
               }}
               onDeleteWorkout={async (id) => {
                 setWorkouts((prev) => prev.filter((w) => w.id !== id));
-                if (isOnline && user && !id.startsWith('local_')) {
+                if (canUseCloud && !id.startsWith('local_')) {
                   await deleteWorkout(uid, id);
                 }
               }}
               onAddSet={handleAddSet}
               onDeleteSet={async (id) => {
                 setSets((prev) => prev.filter((s) => s.id !== id));
-                if (isOnline && user && !id.startsWith('local_')) {
+                if (canUseCloud && !id.startsWith('local_')) {
                   await deleteWorkoutSet(uid, id);
                 }
               }}
               onAddPlan={async (input) => {
+                if (!canUseCloud) {
+                  const id = `local_p_${Date.now()}`;
+                  setPlans((prev) => [{ id, ownerId: uid, ...input }, ...prev]);
+                  return id;
+                }
                 const id = await addWorkoutPlan(uid, input);
                 setPlans(await listWorkoutPlans(uid));
                 return id;
               }}
               onDeletePlan={async (id) => {
                 setPlans((prev) => prev.filter((p) => p.id !== id));
-                if (isOnline && user) {
+                if (canUseCloud && !id.startsWith('local_')) {
                   await deleteWorkoutPlan(uid, id);
                 }
               }}
@@ -616,17 +775,24 @@ function FittrackApp() {
               profile={profile}
               meals={meals}
               onAddMeal={async (input) => {
+                if (!canUseCloud) {
+                  const id = `local_m_${Date.now()}`;
+                  setMeals((prev) => [{ id, ownerId: uid, ...input }, ...prev]);
+                  return id;
+                }
                 const id = await addMeal(uid, input);
                 setMeals(await listMeals(uid));
                 return id;
               }}
               onUpdateMeal={async (id, patch) => {
-                await updateMeal(uid, id, patch);
-                setMeals(await listMeals(uid));
+                setMeals((prev) => prev.map((m) => (m.id === id ? { ...m, ...patch } : m)));
+                if (canUseCloud && !id.startsWith('local_')) {
+                  await updateMeal(uid, id, patch);
+                }
               }}
               onDeleteMeal={async (id) => {
                 setMeals((prev) => prev.filter((m) => m.id !== id));
-                if (isOnline && user) {
+                if (canUseCloud && !id.startsWith('local_')) {
                   await deleteMeal(uid, id);
                 }
               }}
@@ -645,22 +811,37 @@ function FittrackApp() {
               bodyLogs={bodyLogs}
               glucoseLogs={glucoseLogs}
               onAddChatMessage={async (input) => {
+                if (!canUseCloud) {
+                  const id = `local_c_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+                  setChatMessages((prev) => [...prev, { id, ownerId: uid, ...input }]);
+                  return id;
+                }
                 const id = await addChatMessage(uid, input);
                 setChatMessages(await listChatMessages(uid));
                 return id;
               }}
               onAddMemory={async (input) => {
+                if (!canUseCloud) {
+                  const id = `local_mem_${Date.now()}`;
+                  setMemories((prev) => [{ id, ownerId: uid, ...input }, ...prev]);
+                  return id;
+                }
                 const id = await addAiMemory(uid, input);
                 setMemories(await listAiMemories(uid));
                 return id;
               }}
               onDeleteMemory={async (id) => {
                 setMemories((prev) => prev.filter((m) => m.id !== id));
-                if (isOnline && user) {
+                if (canUseCloud && !id.startsWith('local_')) {
                   await deleteAiMemory(uid, id);
                 }
               }}
               onAddMeal={async (input) => {
+                if (!canUseCloud) {
+                  const id = `local_m_${Date.now()}`;
+                  setMeals((prev) => [{ id, ownerId: uid, ...input }, ...prev]);
+                  return id;
+                }
                 const id = await addMeal(uid, input);
                 setMeals(await listMeals(uid));
                 return id;
@@ -668,6 +849,11 @@ function FittrackApp() {
               onAddWorkout={handleAddWorkout}
               onAddBodyLog={handleAddBodyLog}
               onAddGlucoseLog={async (input) => {
+                if (!canUseCloud) {
+                  const id = `local_g_${Date.now()}`;
+                  setGlucoseLogs((prev) => [{ id, ownerId: uid, ...input }, ...prev]);
+                  return id;
+                }
                 const id = await addGlucoseLog(uid, input);
                 setGlucoseLogs(await listGlucoseLogs(uid));
                 return id;
@@ -684,7 +870,7 @@ function FittrackApp() {
               onAddBodyLog={handleAddBodyLog}
               onDeleteBodyLog={async (id) => {
                 setBodyLogs((prev) => prev.filter((b) => b.id !== id));
-                if (isOnline && user && !id.startsWith('local_')) {
+                if (canUseCloud && !id.startsWith('local_')) {
                   await deleteBodyLog(uid, id);
                 }
               }}
@@ -698,19 +884,27 @@ function FittrackApp() {
               meals={meals}
               workouts={workouts}
               onAddGlucoseLog={async (input) => {
+                if (!canUseCloud) {
+                  const id = `local_g_${Date.now()}`;
+                  setGlucoseLogs((prev) => [{ id, ownerId: uid, ...input }, ...prev]);
+                  return id;
+                }
                 const id = await addGlucoseLog(uid, input);
                 setGlucoseLogs(await listGlucoseLogs(uid));
                 return id;
               }}
               onDeleteGlucoseLog={async (id) => {
                 setGlucoseLogs((prev) => prev.filter((g) => g.id !== id));
-                if (isOnline && user) {
+                if (canUseCloud && !id.startsWith('local_')) {
                   await deleteGlucoseLog(uid, id);
                 }
               }}
               onUpdateLimits={async (low, high) => {
-                await updateUserProfile(uid, { glucoseLowLimit: low, glucoseHighLimit: high });
-                await refreshProfile();
+                setProfile((prev) => (prev ? { ...prev, glucoseLowLimit: low, glucoseHighLimit: high } : prev));
+                if (canUseCloud) {
+                  await updateUserProfile(uid, { glucoseLowLimit: low, glucoseHighLimit: high });
+                  await refreshProfile();
+                }
               }}
             />
           )}
@@ -721,29 +915,41 @@ function FittrackApp() {
               allData={{ workouts, sets, plans, meals, bodyLogs, glucoseLogs, chatMessages, memories }}
               onUpdateProfile={async (patch) => {
                 setProfile((prev) => (prev ? { ...prev, ...patch } : prev));
-                if (isOnline && user) {
+                if (canUseCloud) {
                   await updateUserProfile(uid, patch);
                   await refreshProfile();
                 }
               }}
               onDeleteAllData={async () => {
-                if (user && isOnline) {
+                if (canUseCloud) {
                   await deleteAllUserData(uid);
                 }
                 clearOfflineCache(uid);
+                setOfflineUid(null);
                 setProfile(null);
+                setWorkouts([]);
+                setSets([]);
+                setPlans([]);
+                setMeals([]);
+                setBodyLogs([]);
+                setGlucoseLogs([]);
+                setChatMessages([]);
+                setMemories([]);
               }}
               onSignOut={async () => {
-                clearOfflineCache(uid);
+                if (user) {
+                  clearOfflineCache(uid);
+                  await signOut(auth);
+                }
                 setOfflineUid(null);
-                if (user) await signOut(auth);
+                setProfile(null);
               }}
             />
           )}
         </main>
       </div>
 
-      {/* Mobile Bottom 5-Tab Navigation Bar (strictly <= 64px height, >=44px touch targets) */}
+      {/* Mobile Bottom 5-Tab Navigation Bar with Android safe-area padding */}
       <nav className="lg:hidden fixed bottom-0 left-0 right-0 z-40 bg-[#0D1116]/95 backdrop-blur-md border-t border-white/10 pb-safe">
         <div className="grid grid-cols-5 h-16 items-center">
           {navItems.map((item) => {

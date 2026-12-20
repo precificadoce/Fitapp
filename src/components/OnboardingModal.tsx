@@ -80,7 +80,7 @@ export function OnboardingModal({ defaultName, defaultEmail, onSave }: Onboardin
     'w-full bg-[#1A1F27] border border-white/10 rounded-xl px-3.5 py-2.5 text-sm text-[#F4F6F9] placeholder-[#6F7A88] focus:outline-none focus:border-[#C8F135]';
 
   return (
-    <div className="min-h-screen bg-[#090C10] text-[#F4F6F9] py-8 px-4 sm:px-6 flex justify-center">
+    <div className="min-h-screen bg-[#090C10] text-[#F4F6F9] pt-safe-screen pb-safe-screen px-4 sm:px-6 flex justify-center">
       <form onSubmit={handleSubmit} className="w-full max-w-2xl bg-[#13171D] rounded-3xl p-6 sm:p-8 border border-white/5 space-y-6">
         <div className="space-y-1.5">
           <p className="text-xs font-medium text-[#C8F135]">Avaliação inicial</p>
