@@ -1,6 +1,6 @@
 {
   "appId": "br.com.fittrack.ai",
-  "appName": "FITTRACK AI",
+  "appName": "meushape",
   "webDir": "dist",
   "bundledWebRuntime": false,
   "server": {
@@ -9,5 +9,11 @@
   "android": {
     "backgroundColor": "#090C10",
     "allowMixedContent": false
+  },
+  "plugins": {
+    "FirebaseAuthentication": {
+      "skipNativeAuth": true,
+      "providers": ["google.com"]
+    }
   }
 }

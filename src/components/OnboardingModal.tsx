@@ -84,7 +84,7 @@ export function OnboardingModal({ defaultName, defaultEmail, onSave }: Onboardin
       <form onSubmit={handleSubmit} className="w-full max-w-2xl bg-[#13171D] rounded-3xl p-6 sm:p-8 border border-white/5 space-y-6">
         <div className="space-y-1.5">
           <p className="text-xs font-medium text-[#C8F135]">Avaliação inicial</p>
-          <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight">Personalize o FITTRACK AI</h1>
+          <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight">Personalize o meushape</h1>
           <p className="text-sm text-[#9AA4B2]">
             Essas informações ajustam suas metas de calorias, macronutrientes, divisão de treino e alertas de segurança.
           </p>

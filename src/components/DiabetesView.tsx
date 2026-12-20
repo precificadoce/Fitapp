@@ -130,7 +130,7 @@ export function DiabetesView({
         <div className="space-y-1 text-xs text-[#DCE2EA] leading-relaxed">
           <p className="font-bold text-[#F4F6F9]">Aviso obrigatório de segurança</p>
           <p>
-            Este módulo tem finalidade estritamente educativa e organizacional. O FITTRACK AI <strong>não calcula, não prescreve e não altera doses de insulina</strong> ou medicamentos, não realiza diagnósticos e não substitui seu endocrinologista ou nutricionista.
+            Este módulo tem finalidade estritamente educativa e organizacional. O meushape <strong>não calcula, não prescreve e não altera doses de insulina</strong> ou medicamentos, não realiza diagnósticos e não substitui seu endocrinologista ou nutricionista.
           </p>
         </div>
       </div>

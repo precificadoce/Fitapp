@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import { signInWithPopup, signInWithRedirect } from 'firebase/auth';
 import {
-  Zap,
   ShieldCheck,
   Activity,
   MessageSquare,
@@ -12,6 +11,11 @@ import {
   Smartphone,
 } from 'lucide-react';
 import { auth, googleProvider } from '../lib/firebase';
+import {
+  hasNativeGoogleSignIn,
+  isCapacitorNative,
+  signInWithNativeGoogle,
+} from '../lib/platform';
 import { IMAGES } from '../types';
 import { PWAInstallButton } from './PWAInstallButton';
 
@@ -19,18 +23,32 @@ interface AuthScreenProps {
   onContinueOffline: () => void;
 }
 
-function isCapacitorNative(): boolean {
-  if (typeof window === 'undefined') return false;
-  const cap = (window as unknown as { Capacitor?: { isNativePlatform?: () => boolean } }).Capacitor;
-  return Boolean(cap?.isNativePlatform?.());
-}
-
-function formatAuthError(err: unknown, nativeApp: boolean): { message: string; canTryRedirect: boolean } {
+function formatAuthError(
+  err: unknown,
+  nativeApp: boolean,
+  nativePluginReady: boolean,
+): { message: string; canTryRedirect: boolean } {
   const code = (err as { code?: string })?.code || '';
-  if (nativeApp || code === 'auth/operation-not-supported-in-this-environment') {
+  const rawMsg = err instanceof Error ? err.message : String(err || '');
+
+  if (code === 'native/plugin-missing' || (nativeApp && !nativePluginReady)) {
     return {
       message:
-        'O login Google via janela não é suportado dentro do APK Android. Use "Continuar offline no aparelho" abaixo para usar seus treinos imediatamente.',
+        'Para entrar com Google dentro do APK, configure o Secret GOOGLE_SERVICES_JSON_BASE64 no GitHub (com SHA-1 no Firebase) e gere um novo APK. Enquanto isso, use o modo offline abaixo.',
+      canTryRedirect: false,
+    };
+  }
+  if (code === 'native/missing-id-token' || rawMsg.includes('10:') || rawMsg.includes('DEVELOPER_ERROR')) {
+    return {
+      message:
+        'Google recusou a credencial do APK (erro de configuração SHA-1 / Web Client ID). Confira se o SHA-1 e SHA-256 do keystore estão cadastrados no Firebase Console.',
+      canTryRedirect: false,
+    };
+  }
+  if (rawMsg.includes('No credentials available') || rawMsg.includes('GetCredential')) {
+    return {
+      message:
+        'Nenhuma conta Google encontrada ou credencial não autorizada no aparelho. Verifique o cadastro do SHA-1 no Firebase e se há uma conta Google ativa neste celular.',
       canTryRedirect: false,
     };
   }
@@ -47,7 +65,7 @@ function formatAuthError(err: unknown, nativeApp: boolean): { message: string; c
       canTryRedirect: false,
     };
   }
-  if (code === 'auth/network-request-failed') {
+  if (code === 'auth/network-request-failed' || rawMsg.toLowerCase().includes('network')) {
     return {
       message: 'Sem conexão com a internet para entrar com Google. Você pode continuar offline agora.',
       canTryRedirect: false,
@@ -59,14 +77,22 @@ function formatAuthError(err: unknown, nativeApp: boolean): { message: string; c
       canTryRedirect: false,
     };
   }
+  if (code === 'auth/operation-not-supported-in-this-environment') {
+    return {
+      message:
+        'Login via janela não suportado neste ambiente. Use o app offline ou o plugin nativo Google no APK.',
+      canTryRedirect: false,
+    };
+  }
   return {
-    message: `Não foi possível concluir o login com Google (${code || 'erro'}). Você pode continuar offline agora.`,
+    message: `Não foi possível concluir o login com Google (${code || rawMsg.slice(0, 80) || 'erro'}). Você pode continuar offline agora.`,
     canTryRedirect: !nativeApp,
   };
 }
 
 export function AuthScreen({ onContinueOffline }: AuthScreenProps) {
   const nativeApp = isCapacitorNative();
+  const nativePluginReady = hasNativeGoogleSignIn();
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [showRedirect, setShowRedirect] = useState(false);
@@ -76,13 +102,22 @@ export function AuthScreen({ onContinueOffline }: AuthScreenProps) {
     setError(null);
     setShowRedirect(false);
     try {
-      await signInWithPopup(auth, googleProvider);
+      if (nativeApp) {
+        await signInWithNativeGoogle();
+      } else {
+        await signInWithPopup(auth, googleProvider);
+      }
     } catch (err) {
       const code = (err as { code?: string })?.code || '';
-      if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') {
+      const rawMsg = err instanceof Error ? err.message : '';
+      if (
+        code === 'auth/popup-closed-by-user' ||
+        code === 'auth/cancelled-popup-request' ||
+        rawMsg.toLowerCase().includes('cancel')
+      ) {
         return;
       }
-      const formatted = formatAuthError(err, nativeApp);
+      const formatted = formatAuthError(err, nativeApp, nativePluginReady);
       setError(formatted.message);
       setShowRedirect(formatted.canTryRedirect);
     } finally {
@@ -96,7 +131,7 @@ export function AuthScreen({ onContinueOffline }: AuthScreenProps) {
     try {
       await signInWithRedirect(auth, googleProvider);
     } catch (err) {
-      const formatted = formatAuthError(err, nativeApp);
+      const formatted = formatAuthError(err, nativeApp, nativePluginReady);
       setError(formatted.message);
     } finally {
       setLoading(false);
@@ -116,10 +151,15 @@ export function AuthScreen({ onContinueOffline }: AuthScreenProps) {
         <div className="absolute inset-0 bg-gradient-to-t from-[#090C10] via-[#090C10]/65 to-[#090C10]/25" />
         <div className="relative z-10 max-w-xl space-y-3">
           <div className="inline-flex items-center gap-2.5">
-            <span className="w-9 h-9 rounded-xl bg-[#C8F135] text-[#090C10] flex items-center justify-center">
-              <Zap className="w-5 h-5 fill-current" />
+            <img
+              src="/meushape-icon.png"
+              alt="meushape"
+              className="w-11 h-11 rounded-xl object-contain shrink-0"
+            />
+            <span className="font-display font-extrabold text-2xl tracking-tight">
+              <span className="text-white">meu</span>
+              <span className="text-[#FF9E1F]">shape</span>
             </span>
-            <span className="font-display font-extrabold text-xl tracking-tight">FITTRACK AI</span>
           </div>
           <h1 className="text-3xl sm:text-5xl font-extrabold tracking-tight leading-[1.08] [text-wrap:balance]">
             Treine <span className="text-[#C8F135]">offline</span>. Evolua com IA quando estiver online.
@@ -136,9 +176,11 @@ export function AuthScreen({ onContinueOffline }: AuthScreenProps) {
           <div className="space-y-1.5">
             <h2 className="text-2xl font-bold tracking-tight">Acesse sua conta</h2>
             <p className="text-sm text-[#9AA4B2]">
-              {nativeApp
-                ? 'Você está no app Android. Entre diretamente no modo offline no aparelho ou tente sincronizar via navegador.'
-                : 'Seus treinos ficam salvos offline neste aparelho e sincronizados com segurança na sua conta.'}
+              {nativeApp && nativePluginReady
+                ? 'Login Google nativo disponível neste APK para sincronizar seus treinos e usar a IA.'
+                : nativeApp
+                  ? 'Este APK ainda não inclui google-services.json. Use o modo offline agora ou adicione o Secret no GitHub para ativar o login Google nativo.'
+                  : 'Seus treinos ficam salvos offline neste aparelho e sincronizados com segurança na sua conta.'}
             </p>
           </div>
 
@@ -172,7 +214,7 @@ export function AuthScreen({ onContinueOffline }: AuthScreenProps) {
           )}
 
           <div className="space-y-3">
-            {nativeApp ? (
+            {nativeApp && !nativePluginReady ? (
               <>
                 <button
                   type="button"
@@ -190,7 +232,7 @@ export function AuthScreen({ onContinueOffline }: AuthScreenProps) {
                   className="w-full h-11 rounded-2xl bg-[#1A1F27] border border-white/10 text-[#CBD3DE] font-semibold text-xs flex items-center justify-center gap-2 hover:bg-[#232A35] transition disabled:opacity-60"
                 >
                   {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : null}
-                  Tentar login Google mesmo assim
+                  Entrar com Google (requer google-services.json)
                 </button>
               </>
             ) : (
@@ -208,7 +250,7 @@ export function AuthScreen({ onContinueOffline }: AuthScreenProps) {
                     </>
                   ) : (
                     <>
-                      Continuar com Google
+                      {nativeApp ? 'Continuar com Google (nativo)' : 'Continuar com Google'}
                       <ArrowRight className="w-4 h-4" />
                     </>
                   )}
@@ -234,7 +276,7 @@ export function AuthScreen({ onContinueOffline }: AuthScreenProps) {
                   Continuar offline neste aparelho
                 </button>
 
-                <PWAInstallButton fullWidth />
+                {!nativeApp && <PWAInstallButton fullWidth />}
               </>
             )}
           </div>

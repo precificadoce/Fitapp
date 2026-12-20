@@ -9,8 +9,14 @@ import {
   Droplets,
   AlertTriangle,
   Smartphone,
+  Server,
+  Loader2,
+  CheckCircle2,
+  XCircle,
 } from 'lucide-react';
 import { PWAInstallButton } from './PWAInstallButton';
+import { checkAiServerHealth } from '../lib/aiApi';
+import { getApiBaseUrl, isCapacitorNative, setApiBaseUrl } from '../lib/platform';
 import type {
   AiMemoryItem,
   BodyLog,
@@ -59,6 +65,37 @@ export function ProfileView({
   const [savedOk, setSavedOk] = useState(false);
   const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const nativeApp = isCapacitorNative();
+  const [apiUrlInput, setApiUrlInput] = useState(() => getApiBaseUrl());
+  const [apiTestStatus, setApiTestStatus] = useState<'idle' | 'testing' | 'ok' | 'error'>('idle');
+  const [apiTestMessage, setApiTestMessage] = useState('');
+
+  const handleSaveAndTestApiUrl = async () => {
+    setApiTestStatus('testing');
+    setApiTestMessage('');
+    try {
+      const normalized = setApiBaseUrl(apiUrlInput);
+      setApiUrlInput(normalized);
+      if (!normalized && nativeApp) {
+        setApiTestStatus('error');
+        setApiTestMessage('Informe a URL HTTPS do seu servidor online para usar a IA no APK.');
+        return;
+      }
+      const ok = await checkAiServerHealth(normalized);
+      if (ok) {
+        setApiTestStatus('ok');
+        setApiTestMessage('Conexão com o servidor de IA confirmada.');
+      } else {
+        setApiTestStatus('error');
+        setApiTestMessage('O servidor respondeu, mas /api/health não retornou ok.');
+      }
+    } catch (err) {
+      setApiTestStatus('error');
+      setApiTestMessage(
+        err instanceof Error ? err.message : 'Não foi possível conectar ao servidor de IA.',
+      );
+    }
+  };
 
   const handleSave = async () => {
     setSaving(true);
@@ -98,7 +135,7 @@ export function ProfileView({
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `fittrack-ai-dados-${new Date().toISOString().slice(0, 10)}.json`;
+    a.download = `meushape-dados-${new Date().toISOString().slice(0, 10)}.json`;
     a.click();
     URL.revokeObjectURL(url);
   };
@@ -232,17 +269,68 @@ export function ProfileView({
           </button>
         </div>
 
-        {/* Right Column: Install App + Freemium Architecture + LGPD Privacy */}
+        {/* Right Column: AI Server + Install App + Freemium Architecture + LGPD Privacy */}
         <div className="lg:col-span-5 space-y-5">
           <div className="bg-[#13171D] rounded-3xl p-5 border border-[#C8F135]/20 space-y-3">
             <h3 className="text-base font-bold inline-flex items-center gap-2">
-              <Smartphone className="w-4 h-4 text-[#C8F135]" /> App offline no celular
+              <Server className="w-4 h-4 text-[#C8F135]" /> Servidor de IA {nativeApp ? '(APK)' : '(Opcional)'}
             </h3>
             <p className="text-xs text-[#8E99A8] leading-relaxed">
-              Instale o FITTRACK AI na tela inicial para abrir em tela cheia, consultar seus treinos e registrar séries mesmo sem internet na academia.
+              {nativeApp
+                ? 'Informe a URL HTTPS onde o backend meushape está publicado para liberar o Coach IA, análise de séries e estimativa nutricional dentro do APK.'
+                : 'Na web, a IA já usa este servidor automaticamente. Configure aqui apenas se quiser apontar para outro endereço HTTPS.'}
             </p>
-            <PWAInstallButton fullWidth />
+            <input
+              type="url"
+              inputMode="url"
+              placeholder="https://seu-meushape.run.app"
+              value={apiUrlInput}
+              onChange={(e) => {
+                setApiUrlInput(e.target.value);
+                setApiTestStatus('idle');
+              }}
+              className={inputCls}
+            />
+            <button
+              type="button"
+              onClick={handleSaveAndTestApiUrl}
+              disabled={apiTestStatus === 'testing'}
+              className="w-full py-2.5 rounded-xl bg-[#1A1F27] border border-[#C8F135]/35 text-xs font-semibold text-[#C8F135] inline-flex items-center justify-center gap-2 hover:bg-[#232A35] transition disabled:opacity-60"
+            >
+              {apiTestStatus === 'testing' ? (
+                <>
+                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                  Testando conexão...
+                </>
+              ) : (
+                'Salvar e testar conexão com IA'
+              )}
+            </button>
+            {apiTestStatus === 'ok' && (
+              <p className="text-xs text-[#C8F135] flex items-center gap-1.5">
+                <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+                {apiTestMessage}
+              </p>
+            )}
+            {apiTestStatus === 'error' && (
+              <p className="text-xs text-[#FF8A8A] flex items-start gap-1.5 leading-relaxed">
+                <XCircle className="w-3.5 h-3.5 shrink-0 mt-0.5" />
+                <span>{apiTestMessage}</span>
+              </p>
+            )}
           </div>
+
+          {!nativeApp && (
+            <div className="bg-[#13171D] rounded-3xl p-5 border border-[#C8F135]/20 space-y-3">
+              <h3 className="text-base font-bold inline-flex items-center gap-2">
+                <Smartphone className="w-4 h-4 text-[#C8F135]" /> App offline no celular
+              </h3>
+              <p className="text-xs text-[#8E99A8] leading-relaxed">
+                Instale o meushape na tela inicial para abrir em tela cheia, consultar seus treinos e registrar séries mesmo sem internet na academia.
+              </p>
+              <PWAInstallButton fullWidth />
+            </div>
+          )}
 
           <div className="bg-[#13171D] rounded-3xl p-5 border border-white/5 space-y-4">
             <div className="flex items-center justify-between">

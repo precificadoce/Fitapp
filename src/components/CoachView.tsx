@@ -205,7 +205,7 @@ export function CoachView({
         <div className="px-5 py-4 border-b border-white/5 flex items-center justify-between gap-3 flex-wrap">
           <div>
             <h1 className="text-lg font-bold inline-flex items-center gap-2">
-              <Sparkles className="w-4 h-4 text-[#C8F135]" /> FITTRACK Coach
+              <Sparkles className="w-4 h-4 text-[#C8F135]" /> meushape Coach
             </h1>
             <p className="text-xs text-[#8E99A8]">Acompanhamento contínuo com memória das suas séries</p>
           </div>

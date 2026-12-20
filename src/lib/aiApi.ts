@@ -1,3 +1,5 @@
+import { auth } from './firebase';
+import { getApiBaseUrl, isCapacitorNative, normalizeApiBaseUrl } from './platform';
 import type { MealType, UserProfile, WorkoutSet, GlucoseLog, MealEntry, WorkoutSession, AiMemoryItem } from '../types';
 
 export interface EstimatedMealItem {
@@ -54,12 +56,59 @@ export interface ChatResponseResult {
   };
 }
 
-async function postJson<T>(url: string, body: unknown): Promise<T> {
-  const res = await fetch(url, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(body),
-  });
+function buildApiUrl(path: string, overrideBaseUrl?: string): string {
+  const base = overrideBaseUrl !== undefined ? normalizeApiBaseUrl(overrideBaseUrl) : getApiBaseUrl();
+  if (!base && isCapacitorNative()) {
+    throw new Error(
+      'Servidor de IA não configurado neste APK. Abra Perfil > Servidor de IA e informe a URL HTTPS do seu backend online.',
+    );
+  }
+  return `${base}${path}`;
+}
+
+export async function checkAiServerHealth(overrideBaseUrl?: string): Promise<boolean> {
+  const url = buildApiUrl('/api/health', overrideBaseUrl);
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 8000);
+  try {
+    const res = await fetch(url, { method: 'GET', signal: controller.signal });
+    if (!res.ok) return false;
+    const data = await res.json().catch(() => ({}));
+    return Boolean(data?.ok);
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
+async function postJson<T>(path: string, body: unknown): Promise<T> {
+  const url = buildApiUrl(path);
+  const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+  const currentUser = auth.currentUser;
+  if (currentUser) {
+    try {
+      const idToken = await currentUser.getIdToken();
+      if (idToken) {
+        headers.Authorization = `Bearer ${idToken}`;
+      }
+    } catch {
+      // Proceed without Authorization header if offline token refresh fails
+    }
+  }
+
+  let res: Response;
+  try {
+    res = await fetch(url, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify(body),
+    });
+  } catch {
+    throw new Error(
+      isCapacitorNative()
+        ? 'Não foi possível alcançar o servidor de IA. Verifique sua internet e a URL em Perfil > Servidor de IA.'
+        : 'Erro ao comunicar com o servidor de IA.',
+    );
+  }
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
     throw new Error(data?.error || 'Erro ao comunicar com o servidor de IA.');

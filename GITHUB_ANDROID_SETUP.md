@@ -1,54 +1,53 @@
-# FITTRACK AI — GitHub Actions & Assinatura Permanente do APK
+# meushape — GitHub Actions, Login Google Nativo e IA no APK
 
-Este repositório já está pronto para gerar automaticamente o APK Android via **GitHub Actions** com **assinatura fixa via Secrets**, para que você possa **instalar atualizações por cima do app existente sem precisar desinstalar** e sem perder seus treinos salvos offline!
+Este repositório está configurado para gerar o APK Android do **meushape** (`br.com.fittrack.ai`, mantido fixo para atualizar sem desinstalar) via **GitHub Actions** com:
+1. **Assinatura permanente** (atualizações por cima sem desinstalar).
+2. **Login Google nativo** via `@capacitor-firebase/authentication`.
+3. **IA (Gemini) funcionando dentro do APK** conectada com segurança ao seu servidor online (sem expor a chave no aplicativo).
 
-## 1. Gerar sua chave de assinatura uma única vez (no computador)
+---
 
-No terminal (Linux/macOS ou Git Bash no Windows), rode:
+## 1. Secrets de assinatura (obrigatório para atualizar sem desinstalar)
 
-```bash
-keytool -genkeypair -v \
-  -keystore fittrack-release.keystore \
-  -alias fittrack \
-  -keyalg RSA \
-  -keysize 2048 \
-  -validity 10000
-```
-
-Anote a senha do keystore e a senha do alias (pode ser a mesma). **Guarde o arquivo `fittrack-release.keystore` em local seguro e nunca envie ele para o GitHub.**
-
-Depois converta o arquivo para Base64:
-
-- **Linux / macOS:**
-  ```bash
-  base64 -w 0 fittrack-release.keystore
-  ```
-- **Windows (PowerShell):**
-  ```powershell
-  [Convert]::ToBase64String([IO.File]::ReadAllBytes("fittrack-release.keystore")) | Set-Clipboard
-  ```
-
-## 2. Configurar os 4 Secrets no GitHub
-
-No seu repositório do GitHub, acesse:
-**Settings → Secrets and variables → Actions → New repository secret**
-
-Crie exatamente estes 4 secrets:
+No repositório do GitHub: **Settings → Secrets and variables → Actions → New repository secret**:
 
 | Nome do Secret | Valor |
 | --- | --- |
-| `KEYSTORE_BASE64` | Conteúdo Base64 do `fittrack-release.keystore` |
-| `KEYSTORE_PASSWORD` | Senha do keystore definida no passo 1 |
-| `KEY_ALIAS` | `fittrack` (ou o alias que você escolheu) |
-| `KEY_PASSWORD` | Senha da chave/alias definida no passo 1 |
+| `KEYSTORE_BASE64` | Conteúdo Base64 do seu `fittrack-release.keystore` |
+| `KEYSTORE_PASSWORD` | Senha do keystore |
+| `KEY_ALIAS` | Alias da chave (ex: `fittrack`) |
+| `KEY_PASSWORD` | Senha do alias |
 
-## 3. Como funciona a atualização sem desinstalar
+> Ao rodar o workflow no GitHub Actions, o passo **Configure permanent Release signing** imprime automaticamente o **SHA-1** e o **SHA-256** da sua chave no log.
 
-- O `appId` é sempre fixo: `br.com.fittrack.ai` (`capacitor.config.json`).
-- A assinatura usa sempre os mesmos 4 Secrets.
-- O `versionCode` aumenta automaticamente a cada execução (`github.run_number`).
-- O APK sai pronto na aba **Actions → última execução → Artifacts** (ou em **Releases** ao enviar uma tag como `v1.0.1`).
+---
 
-## 4. Importante sobre a IA (Gemini) no APK
+## 2. Ativar Login Google nativo dentro do APK
 
-Como o APK empacota a interface estática (`dist/`) para funcionar **100% offline na academia**, os recursos de IA (`/api/ai/*`) precisam que o servidor Node (`server.ts`) esteja hospedado online com `GEMINI_API_KEY` configurada (por exemplo, no próprio Cloud Run / Render / Railway). Sem internet, você continua vendo e registrando treinos normalmente no aparelho.
+1. Abra o **Firebase Console** no projeto do app (`tuned-entropy-hskhn`).
+2. Vá em **Configurações do projeto → Seus apps → Adicionar app → Android**.
+3. Use o nome do pacote exatamente igual: **`br.com.fittrack.ai`**.
+4. Cole o **SHA-1** e o **SHA-256** (impressos no log do GitHub Actions ou via `keytool -list -v -keystore fittrack-release.keystore`).
+5. Em **Authentication → Sign-in method**, confirme que **Google** está ativado.
+6. Baixe o arquivo **`google-services.json`**.
+7. Converta para Base64:
+   - **Linux / macOS:** `base64 -w 0 google-services.json`
+   - **Windows (PowerShell):** `[Convert]::ToBase64String([IO.File]::ReadAllBytes("google-services.json")) | Set-Clipboard`
+8. No GitHub, crie o Secret:
+   - Nome: **`GOOGLE_SERVICES_JSON_BASE64`**
+   - Valor: conteúdo Base64 do `google-services.json`
+9. Rode o workflow novamente (ou faça um push) para gerar o APK com login Google nativo!
+
+---
+
+## 3. Ativar a IA (Gemini) dentro do APK
+
+A chave `GEMINI_API_KEY` fica **sempre protegida no servidor** (`server.ts`), nunca dentro do APK.
+
+1. Publique o backend do meushape em um endereço HTTPS público (ex: Cloud Run, Render, Railway ou a URL publicada do app).
+2. No servidor, garanta que `GEMINI_API_KEY` esteja configurada nas variáveis de ambiente.
+3. Você pode configurar a URL de **duas formas**:
+   - **Automático no build:** no GitHub, em **Settings → Secrets and variables → Actions → Variables**, crie `API_BASE_URL` com a URL HTTPS (ex: `https://seu-meushape.run.app`).
+   - **Direto no celular:** dentro do app, abra **Perfil → Servidor de IA (APK)**, cole a URL HTTPS e toque em **Salvar e testar conexão com IA**.
+
+Sem internet, o app continua abrindo treinos e registrando séries offline normalmente.

@@ -12,11 +12,11 @@ export default defineConfig(() => {
       tailwindcss(),
       VitePWA({
         registerType: 'autoUpdate',
-        includeAssets: ['icon.svg', 'apple-touch-icon.png', 'pwa-192x192.png', 'pwa-512x512.png', 'pwa-maskable-512x512.png'],
+        includeAssets: ['meushape-icon.png', 'apple-touch-icon.png', 'pwa-192x192.png', 'pwa-512x512.png', 'pwa-maskable-512x512.png'],
         manifest: {
           id: '/',
-          name: 'FITTRACK AI — Treino e Nutrição',
-          short_name: 'FITTRACK',
+          name: 'meushape — Treino e Nutrição',
+          short_name: 'meushape',
           description: 'Treinos offline na academia, progressão de cargas, diário alimentar e Coach IA quando estiver online.',
           theme_color: '#090C10',
           background_color: '#090C10',
@@ -84,7 +84,7 @@ export default defineConfig(() => {
               urlPattern: /\/src\/assets\/images\/.*/i,
               handler: 'CacheFirst',
               options: {
-                cacheName: 'fittrack-images-cache',
+                cacheName: 'meushape-images-cache',
                 expiration: {
                   maxEntries: 20,
                   maxAgeSeconds: 60 * 60 * 24 * 90,

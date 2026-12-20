@@ -48,7 +48,7 @@ export function PWAInstallButton({ compact = false, fullWidth = false }: PWAInst
           <div className="w-full max-w-sm bg-[#13171D] rounded-3xl p-6 border border-white/10 space-y-4">
             <div className="flex items-start justify-between gap-3">
               <div className="space-y-1">
-                <h3 className="text-lg font-bold">Usar FITTRACK como app</h3>
+                <h3 className="text-lg font-bold">Usar meushape como app</h3>
                 <p className="text-xs text-[#8E99A8]">
                   Acesse seus treinos offline direto da tela inicial do celular.
                 </p>
@@ -77,7 +77,7 @@ export function PWAInstallButton({ compact = false, fullWidth = false }: PWAInst
                 <p className="font-semibold text-[#F4F6F9]">No Android (Chrome / Edge):</p>
                 <p>1. Toque no menu <strong>⋮</strong> (três pontos) no canto superior direito do navegador.</p>
                 <p>2. Escolha <strong>Instalar app</strong> ou <strong>Adicionar à tela inicial</strong>.</p>
-                <p>3. Abra o ícone <strong>FITTRACK</strong> mesmo sem internet na academia.</p>
+                <p>3. Abra o ícone <strong>meushape</strong> mesmo sem internet na academia.</p>
               </div>
             )}
 

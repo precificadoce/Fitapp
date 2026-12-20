@@ -6,7 +6,7 @@ import './index.css';
 registerSW({
   immediate: true,
   onOfflineReady() {
-    console.info('FITTRACK AI pronto para uso offline.');
+    console.info('meushape pronto para uso offline.');
   },
 });
 

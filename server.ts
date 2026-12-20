@@ -7,8 +7,90 @@ import { GoogleGenAI } from '@google/genai';
 dotenv.config();
 
 const app = express();
+app.set('trust proxy', 1);
 const PORT = Number(process.env.PORT || 3000);
 const isProduction = process.env.NODE_ENV === 'production';
+
+// Explicit CORS allowlist for Capacitor Android APK & configured app origins (no wildcard)
+const STATIC_ALLOWED_ORIGINS = new Set([
+  'https://localhost',
+  'capacitor://localhost',
+  'http://localhost',
+  'http://localhost:3000',
+  'http://127.0.0.1:3000',
+]);
+
+function getAllowedOrigins(): Set<string> {
+  const origins = new Set(STATIC_ALLOWED_ORIGINS);
+  const appUrl = process.env.APP_URL?.trim();
+  if (appUrl) {
+    try {
+      origins.add(new URL(appUrl).origin);
+    } catch {
+      // Ignore malformed APP_URL
+    }
+  }
+  const extra = process.env.ALLOWED_ORIGINS;
+  if (extra) {
+    for (const raw of extra.split(',')) {
+      const trimmed = raw.trim();
+      if (!trimmed) continue;
+      try {
+        origins.add(new URL(trimmed).origin);
+      } catch {
+        // Ignore malformed entry
+      }
+    }
+  }
+  return origins;
+}
+
+app.use('/api', (req, res, next) => {
+  const origin = req.headers.origin;
+  if (origin) {
+    const allowed = getAllowedOrigins();
+    if (allowed.has(origin)) {
+      res.setHeader('Access-Control-Allow-Origin', origin);
+      res.setHeader('Vary', 'Origin');
+      res.setHeader('Access-Control-Allow-Methods', 'GET,POST,OPTIONS');
+      res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
+      res.setHeader('Access-Control-Max-Age', '86400');
+    } else if (req.method === 'OPTIONS') {
+      res.status(403).end();
+      return;
+    }
+  }
+  if (req.method === 'OPTIONS') {
+    res.status(204).end();
+    return;
+  }
+  next();
+});
+
+// Lightweight per-IP sliding-window rate limit for AI endpoints
+const aiRateBuckets = new Map<string, number[]>();
+const AI_WINDOW_MS = 60_000;
+const AI_MAX_REQUESTS = 30;
+
+app.use('/api/ai', (req, res, next) => {
+  const key = req.ip || 'unknown';
+  const now = Date.now();
+  const hits = (aiRateBuckets.get(key) || []).filter((ts) => now - ts < AI_WINDOW_MS);
+  if (hits.length >= AI_MAX_REQUESTS) {
+    res.status(429).json({ error: 'Muitas solicitações seguidas. Aguarde um minuto e tente novamente.' });
+    return;
+  }
+  hits.push(now);
+  aiRateBuckets.set(key, hits);
+  if (aiRateBuckets.size > 500) {
+    for (const [ip, list] of aiRateBuckets.entries()) {
+      if (list.every((ts) => now - ts >= AI_WINDOW_MS)) {
+        aiRateBuckets.delete(ip);
+      }
+    }
+  }
+  next();
+});
 
 app.use(express.json({ limit: '1mb' }));
 
@@ -50,7 +132,7 @@ REGRAS OBRIGATÓRIAS DE SEGURANÇA PARA DIABETES (SEMPRE RESPEITAR):
 
 // --- Health Check ---
 app.get('/api/health', (_req, res) => {
-  res.json({ ok: true, service: 'fittrack-ai' });
+  res.json({ ok: true, service: 'meushape' });
 });
 
 // --- 1. Smart Meal Nutrition Estimation ---
@@ -218,7 +300,7 @@ app.post('/api/ai/chat', async (req, res) => {
     }
 
     const ai = getAiClient();
-    const systemInstruction = `Você é o treinador pessoal digital do FITTRACK AI — objetivo, natural, motivador e preciso em português do Brasil.
+    const systemInstruction = `Você é o treinador pessoal digital do meushape — objetivo, natural, motivador e preciso em português do Brasil.
 REGRAS FUNDAMENTAIS:
 1. Nunca invente dados que não estejam registrados no contexto abaixo.
 2. Não faça perguntas desnecessárias; responda de forma direta e útil.
@@ -350,7 +432,7 @@ async function startServer() {
   }
 
   app.listen(PORT, '0.0.0.0', () => {
-    console.log(`FITTRACK AI server running on http://0.0.0.0:${PORT}`);
+    console.log(`meushape server running on http://0.0.0.0:${PORT}`);
   });
 }
 

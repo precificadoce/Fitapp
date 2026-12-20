@@ -1,5 +1,5 @@
 {
-  "name": "FITTRACK AI",
+  "name": "meushape",
   "description": "Plataforma inteligente de musculação, hipertrofia, nutrição com IA, evolução corporal e acompanhamento para diabetes.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]

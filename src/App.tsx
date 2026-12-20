@@ -8,7 +8,6 @@ import {
   TrendingUp,
   Droplets,
   User as UserIcon,
-  Zap,
   Loader2,
 } from 'lucide-react';
 import { auth, testConnection } from './lib/firebase';
@@ -79,14 +78,9 @@ import { DiabetesView } from './components/DiabetesView';
 import { ProfileView } from './components/ProfileView';
 import { PWAInstallButton } from './components/PWAInstallButton';
 import { OfflineBanner } from './components/OfflineBanner';
+import { isCapacitorNative, signOutNativeGoogle } from './lib/platform';
 
 const LOCAL_UID = 'local_offline_user';
-
-function isCapacitorNative(): boolean {
-  if (typeof window === 'undefined') return false;
-  const cap = (window as unknown as { Capacitor?: { isNativePlatform?: () => boolean } }).Capacitor;
-  return Boolean(cap?.isNativePlatform?.());
-}
 
 function buildLocalSampleSeed(uid: string) {
   const today = getTodayIso();
@@ -392,12 +386,14 @@ function FittrackApp() {
   if (!authReady && !profile) {
     return (
       <div className="min-h-screen bg-[#090C10] text-[#F4F6F9] flex flex-col items-center justify-center gap-3">
-        <span className="w-12 h-12 rounded-2xl bg-[#C8F135] text-[#090C10] flex items-center justify-center">
-          <Zap className="w-6 h-6 fill-current" />
-        </span>
+        <img
+          src="/meushape-icon.png"
+          alt="meushape"
+          className="w-16 h-16 rounded-2xl object-contain"
+        />
         <div className="flex items-center gap-2 text-sm text-[#9AA4B2]">
           <Loader2 className="w-4 h-4 animate-spin text-[#C8F135]" />
-          Carregando FITTRACK AI...
+          Carregando meushape...
         </div>
       </div>
     );
@@ -406,9 +402,11 @@ function FittrackApp() {
   if (user && loadingData && !profile) {
     return (
       <div className="min-h-screen bg-[#090C10] text-[#F4F6F9] flex flex-col items-center justify-center gap-3">
-        <span className="w-12 h-12 rounded-2xl bg-[#C8F135] text-[#090C10] flex items-center justify-center">
-          <Zap className="w-6 h-6 fill-current" />
-        </span>
+        <img
+          src="/meushape-icon.png"
+          alt="meushape"
+          className="w-16 h-16 rounded-2xl object-contain"
+        />
         <div className="flex items-center gap-2 text-sm text-[#9AA4B2]">
           <Loader2 className="w-4 h-4 animate-spin text-[#C8F135]" />
           Carregando seus treinos...
@@ -600,11 +598,14 @@ function FittrackApp() {
             onClick={() => setActiveTab('home')}
             className="flex items-center gap-2.5 px-1 text-left"
           >
-            <span className="w-9 h-9 rounded-xl bg-[#C8F135] text-[#090C10] flex items-center justify-center shrink-0">
-              <Zap className="w-5 h-5 fill-current" />
-            </span>
+            <img
+              src="/meushape-icon.png"
+              alt="meushape"
+              className="w-9 h-9 rounded-xl object-contain shrink-0"
+            />
             <span className="font-display font-extrabold text-lg tracking-tight whitespace-nowrap">
-              FITTRACK AI
+              <span className="text-white">meu</span>
+              <span className="text-[#FF9E1F]">shape</span>
             </span>
           </button>
 
@@ -664,10 +665,15 @@ function FittrackApp() {
             onClick={() => setActiveTab('home')}
             className="flex items-center gap-2 whitespace-nowrap shrink-0"
           >
-            <span className="w-7 h-7 rounded-lg bg-[#C8F135] text-[#090C10] flex items-center justify-center">
-              <Zap className="w-4 h-4 fill-current" />
+            <img
+              src="/meushape-icon.png"
+              alt="meushape"
+              className="w-8 h-8 rounded-lg object-contain shrink-0"
+            />
+            <span className="font-display font-extrabold text-sm tracking-tight">
+              <span className="text-white">meu</span>
+              <span className="text-[#FF9E1F]">shape</span>
             </span>
-            <span className="font-display font-extrabold text-sm tracking-tight">FITTRACK AI</span>
           </button>
 
           <div className="flex items-center gap-2 shrink-0">
@@ -939,6 +945,7 @@ function FittrackApp() {
               onSignOut={async () => {
                 if (user) {
                   clearOfflineCache(uid);
+                  await signOutNativeGoogle();
                   await signOut(auth);
                 }
                 setOfflineUid(null);
