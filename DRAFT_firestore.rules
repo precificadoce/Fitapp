@@ -134,7 +134,7 @@ service cloud.firestore {
     function isValidMealEntry(data, userId) {
       return hasValidOwnerField(data, userId)
         && isDateString(data.date)
-        && data.mealType in ['cafe', 'almoco', 'lanche', 'jantar', 'ceia']
+        && data.mealType in ['cafe', 'almoco', 'lanche', 'jantar', 'ceia', 'extra']
         && data.title is string && data.title.size() >= 1 && data.title.size() <= 120
         && isOptionalString(data, 'description', 600)
         && data.totalCalories is number && data.totalCalories >= 0 && data.totalCalories <= 10000

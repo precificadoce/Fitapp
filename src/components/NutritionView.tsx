@@ -20,6 +20,7 @@ export function NutritionView({ profile, meals, onAddMeal, onUpdateMeal, onDelet
   const today = getTodayIso();
   const [selectedDate, setSelectedDate] = useState(today);
   const [mealType, setMealType] = useState<MealType>('cafe');
+  const [customMealLabel, setCustomMealLabel] = useState('');
   const [mealText, setMealText] = useState('');
   const [estimating, setEstimating] = useState(false);
   const [estimateError, setEstimateError] = useState('');
@@ -76,10 +77,12 @@ export function NutritionView({ profile, meals, onAddMeal, onUpdateMeal, onDelet
     setEstimating(true);
     setEstimateError('');
     try {
-      const ctx = `Objetivo: ${profile.goal}. Preferências: ${profile.foodPreferences || 'nenhuma'}. Restante hoje: ${kcalLeft} kcal, ${Math.max(0, targetProt - totals.prot)}g proteína.`;
+      const labelCtx = mealType === 'extra' && customMealLabel.trim() ? `Tipo: ${customMealLabel.trim()}. ` : '';
+      const ctx = `${labelCtx}Objetivo: ${profile.goal}. Preferências: ${profile.foodPreferences || 'nenhuma'}. Restante hoje: ${kcalLeft} kcal, ${Math.max(0, targetProt - totals.prot)}g proteína.`;
       const res = await estimateMealWithAi(mealText.trim(), mealType, ctx);
       setDraft(res);
-      setEditTitle(res.title || MEAL_TYPE_LABELS[mealType]);
+      const fallbackTitle = mealType === 'extra' && customMealLabel.trim() ? customMealLabel.trim() : MEAL_TYPE_LABELS[mealType];
+      setEditTitle(res.title || fallbackTitle);
       setEditCalories(Math.round(res.totalCalories || 0));
       setEditProtein(Math.round(res.totalProteinG || 0));
       setEditCarbs(Math.round(res.totalCarbsG || 0));
@@ -94,10 +97,16 @@ export function NutritionView({ profile, meals, onAddMeal, onUpdateMeal, onDelet
   const handleSaveDraft = async () => {
     setSaving(true);
     try {
+      const customLabel = mealType === 'extra' ? customMealLabel.trim() : '';
+      const baseTitle = editTitle.trim() || customLabel || MEAL_TYPE_LABELS[mealType];
+      const finalTitle =
+        customLabel && !baseTitle.toLowerCase().includes(customLabel.toLowerCase())
+          ? `${customLabel}: ${baseTitle}`
+          : baseTitle;
       await onAddMeal({
         date: selectedDate,
         mealType,
-        title: editTitle.trim() || MEAL_TYPE_LABELS[mealType],
+        title: finalTitle.slice(0, 120),
         description: mealText.trim(),
         totalCalories: editCalories,
         totalProteinG: editProtein,
@@ -109,6 +118,7 @@ export function NutritionView({ profile, meals, onAddMeal, onUpdateMeal, onDelet
       });
       setDraft(null);
       setMealText('');
+      setCustomMealLabel('');
     } finally {
       setSaving(false);
     }
@@ -207,13 +217,13 @@ export function NutritionView({ profile, meals, onAddMeal, onUpdateMeal, onDelet
             <h2 className="text-base font-bold inline-flex items-center gap-2">
               <Sparkles className="w-4 h-4 text-[#FF8F5E]" /> Registrar refeição com IA
             </h2>
-            <div className="flex items-center gap-1 bg-[#1A1F27] p-1 rounded-xl overflow-x-auto no-scrollbar">
+            <div className="w-full sm:w-auto grid grid-cols-3 sm:flex items-center gap-1 bg-[#1A1F27] p-1 rounded-xl">
               {(Object.keys(MEAL_TYPE_LABELS) as MealType[]).map((mt) => (
                 <button
                   key={mt}
                   type="button"
                   onClick={() => setMealType(mt)}
-                  className={`px-2.5 py-1.5 rounded-lg text-[11px] font-semibold whitespace-nowrap transition ${
+                  className={`px-2.5 py-1.5 rounded-lg text-[11px] font-semibold whitespace-nowrap text-center transition ${
                     mealType === mt ? 'bg-[#FF8F5E] text-[#090C10]' : 'text-[#8E99A8] hover:text-white'
                   }`}
                 >
@@ -224,10 +234,24 @@ export function NutritionView({ profile, meals, onAddMeal, onUpdateMeal, onDelet
           </div>
 
           <form onSubmit={handleEstimate} className="space-y-3">
+            {mealType === 'extra' && (
+              <input
+                type="text"
+                className={inputCls}
+                placeholder="Nome dessa refeição (ex: Pré-treino, Pós-treino, Lanche extra, Belisco)"
+                value={customMealLabel}
+                onChange={(e) => setCustomMealLabel(e.target.value)}
+                maxLength={60}
+              />
+            )}
             <textarea
               rows={3}
               className={inputCls}
-              placeholder='Ex: "Café da manhã: 100 g de tapioca, 2 ovos e 300 ml de leite."'
+              placeholder={
+                mealType === 'extra'
+                  ? 'Ex: "1 banana, 20 g de pasta de amendoim e 1 scoop de whey."'
+                  : 'Ex: "Café da manhã: 100 g de tapioca, 2 ovos e 300 ml de leite."'
+              }
               value={mealText}
               onChange={(e) => setMealText(e.target.value)}
               maxLength={600}
@@ -325,7 +349,10 @@ export function NutritionView({ profile, meals, onAddMeal, onUpdateMeal, onDelet
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             {dayMeals.map((m) => {
-              const photo = m.mealType === 'cafe' || m.mealType === 'lanche' ? IMAGES.tapiocaEggs : IMAGES.chickenRice;
+              const photo =
+                m.mealType === 'cafe' || m.mealType === 'lanche' || m.mealType === 'extra'
+                  ? IMAGES.tapiocaEggs
+                  : IMAGES.chickenRice;
               const isEditing = editingId === m.id;
               return (
                 <div
