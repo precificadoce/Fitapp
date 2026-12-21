@@ -179,17 +179,53 @@ jobs:
             OUT="app/build/outputs/apk/release/app-release.apk"
             DEST="../meushape-release.apk"
           fi
-          for attempt in 1 2 3; do
-            echo "Gradle $TASK — tentativa $attempt/3..."
-            if ./gradlew "$TASK" --no-daemon --max-workers=2; then
+          MIRRORS=(
+            "https://maven-central.storage-download.googleapis.com/maven2/"
+            "https://maven-central-eu.storage-download.googleapis.com/maven2/"
+            "https://maven-central-asia.storage-download.googleapis.com/maven2/"
+            "DIRECT"
+          )
+          TOTAL="${#MIRRORS[@]}"
+          for i in "${!MIRRORS[@]}"; do
+            ATTEMPT=$((i + 1))
+            MIRROR="${MIRRORS[$i]}"
+            EXTRA_ARGS=()
+            if [ "$MIRROR" != "DIRECT" ]; then
+              cat > /tmp/maven-mirror.gradle <<EOF
+          def mirrorUrl = '${MIRROR}'
+          def rewriteRepo = { repo ->
+            if (repo instanceof MavenArtifactRepository && repo.url != null) {
+              def u = repo.url.toString()
+              if (u.startsWith('https://repo.maven.apache.org/maven2') || u.startsWith('https://repo1.maven.org/maven2')) {
+                repo.setUrl(mirrorUrl)
+              }
+            }
+          }
+          gradle.beforeSettings { settings ->
+            settings.pluginManagement.repositories.all(rewriteRepo)
+            settings.dependencyResolutionManagement.repositories.all(rewriteRepo)
+          }
+          gradle.allprojects { proj ->
+            proj.buildscript.repositories.all(rewriteRepo)
+            proj.repositories.all(rewriteRepo)
+          }
+          EOF
+              EXTRA_ARGS=(--init-script /tmp/maven-mirror.gradle)
+              echo "Gradle $TASK — tentativa $ATTEMPT/$TOTAL (mirror: $MIRROR)..."
+            else
+              echo "Gradle $TASK — tentativa $ATTEMPT/$TOTAL (Maven Central direto)..."
+            fi
+            if ./gradlew "$TASK" "${EXTRA_ARGS[@]}" --no-daemon --max-workers=2; then
+              rm -f /tmp/maven-mirror.gradle
               cp "$OUT" "$DEST"
               exit 0
             fi
-            if [ "$attempt" -lt 3 ]; then
-              echo "Falha temporária (ex.: 429 Too Many Requests). Aguardando 25s antes de tentar novamente..."
-              sleep 25
+            if [ "$ATTEMPT" -lt "$TOTAL" ]; then
+              echo "Falha ao baixar dependências (ex.: 429). Aguardando 15s antes de tentar próximo mirror..."
+              sleep 15
             fi
           done
+          rm -f /tmp/maven-mirror.gradle
           exit 1
 
       - name: Remove sensitive files from runner
