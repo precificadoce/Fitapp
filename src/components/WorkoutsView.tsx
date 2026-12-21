@@ -472,8 +472,8 @@ export function WorkoutsView({
     return (
       <div
         key={p.id}
-        className={`bg-[#13171D] rounded-3xl p-5 border space-y-4 ${
-          isActive ? 'border-[#C8F135]/40' : 'border-white/5'
+        className={`bg-surface rounded-3xl p-5 border space-y-4 ${
+          isActive ? 'border-accent/40' : 'border-line'
         }`}
       >
         <div className="flex items-start justify-between gap-3">
@@ -481,17 +481,17 @@ export function WorkoutsView({
             <div className="flex flex-wrap items-center gap-2">
               <span
                 className={`text-xs font-bold ${
-                  isActive ? 'text-[#C8F135]' : isCompleted ? 'text-[#8E99A8]' : 'text-[#FF8F5E]'
+                  isActive ? 'text-accent' : isCompleted ? 'text-ink-muted' : 'text-accent-2'
                 }`}
               >
                 {isActive ? 'EM ANDAMENTO' : isCompleted ? 'CONCLUÍDO' : 'PRÓXIMA FASE'}
               </span>
-              <span className="text-xs text-[#8E99A8] font-mono">
+              <span className="text-xs text-ink-muted font-mono">
                 · Fase {phaseNumber} · Sem. {startWeek}–{endWeek} ({wks} sem.)
               </span>
             </div>
             <h4 className="text-lg font-bold leading-snug">{p.name}</h4>
-            <p className="text-xs text-[#9AA4B2]">
+            <p className="text-xs text-ink-muted">
               Divisão {p.splitType}
               {isActive && p.startDate ? ` · Início ${formatShortDate(p.startDate)}` : ''}
             </p>
@@ -500,7 +500,7 @@ export function WorkoutsView({
           <button
             type="button"
             onClick={() => onDeletePlan(p.id)}
-            className="p-2 text-[#7D8794] hover:text-[#FF5C5C] transition shrink-0"
+            className="p-2 text-ink-faint hover:text-[#FF5C5C] transition shrink-0"
             aria-label="Excluir programa"
           >
             <Trash2 className="w-4 h-4" />
@@ -509,30 +509,30 @@ export function WorkoutsView({
 
         {/* Active Week Progress Bar */}
         {isActive && currentWeek !== null && (
-          <div className="bg-[#1A1F27] rounded-2xl p-3.5 border border-white/5 space-y-2">
+          <div className="bg-elevated rounded-2xl p-3.5 border border-line space-y-2">
             <div className="flex items-center justify-between gap-2 text-xs">
-              <span className="font-semibold text-[#F4F6F9]">
+              <span className="font-semibold text-ink">
                 Semana {currentWeek} de {wks}
               </span>
-              <span className="font-mono text-[#C8F135]">
+              <span className="font-mono text-accent">
                 {workoutsCount} treinos · {setsCount} séries
               </span>
             </div>
-            <div className="h-2 rounded-full bg-white/10 overflow-hidden">
+            <div className="h-2 rounded-full bg-line-strong overflow-hidden">
               <div
-                className="h-full rounded-full bg-[#C8F135] transition-all duration-300"
+                className="h-full rounded-full bg-accent transition-all duration-300"
                 style={{ width: `${progressPct}%` }}
               />
             </div>
           </div>
         )}
 
-        {p.summary && <p className="text-sm text-[#CBD3DE] leading-relaxed">{p.summary}</p>}
+        {p.summary && <p className="text-sm text-ink-soft leading-relaxed">{p.summary}</p>}
 
         {planMacros && (
-          <div className="bg-[#1A1F27] rounded-2xl px-3.5 py-2.5 border border-[#FF8F5E]/20 flex flex-wrap items-center justify-between gap-2">
-            <span className="text-xs font-semibold text-[#FF8F5E]">Pacote treino + macros</span>
-            <span className="text-xs font-mono tabular-nums text-[#F4F6F9]">
+          <div className="bg-elevated rounded-2xl px-3.5 py-2.5 border border-accent-2/20 flex flex-wrap items-center justify-between gap-2">
+            <span className="text-xs font-semibold text-accent-2">Pacote treino + macros</span>
+            <span className="text-xs font-mono tabular-nums text-ink">
               {formatMacroSummary(planMacros)}
             </span>
           </div>
@@ -544,7 +544,7 @@ export function WorkoutsView({
             <button
               type="button"
               onClick={() => void onActivatePlan(p.id)}
-              className="px-3.5 py-2 rounded-xl bg-[#C8F135] text-[#090C10] text-xs font-bold inline-flex items-center gap-1.5 hover:brightness-105 transition"
+              className="px-3.5 py-2 rounded-xl bg-accent text-accent-ink text-xs font-bold inline-flex items-center gap-1.5 hover:brightness-105 transition"
             >
               <Play className="w-3.5 h-3.5 fill-current" />
               Ativar agora
@@ -555,7 +555,7 @@ export function WorkoutsView({
               <button
                 type="button"
                 onClick={() => setSubTab('logger')}
-                className="px-3.5 py-2 rounded-xl bg-[#C8F135] text-[#090C10] text-xs font-bold inline-flex items-center gap-1.5 hover:brightness-105 transition"
+                className="px-3.5 py-2 rounded-xl bg-accent text-accent-ink text-xs font-bold inline-flex items-center gap-1.5 hover:brightness-105 transition"
               >
                 <Play className="w-3.5 h-3.5 fill-current" />
                 Registrar séries
@@ -563,7 +563,7 @@ export function WorkoutsView({
               <button
                 type="button"
                 onClick={() => void onUpdatePlan(p.id, { planStatus: 'completed', isActive: false })}
-                className="px-3.5 py-2 rounded-xl bg-[#1A1F27] border border-white/10 text-[#C8F135] text-xs font-semibold inline-flex items-center gap-1.5 hover:bg-[#232A35] transition"
+                className="px-3.5 py-2 rounded-xl bg-elevated border border-line text-accent text-xs font-semibold inline-flex items-center gap-1.5 hover:bg-elevated-hover transition"
               >
                 <CheckCircle2 className="w-3.5 h-3.5" />
                 Concluir fase
@@ -579,16 +579,16 @@ export function WorkoutsView({
                 max={104}
                 value={planWeeksDraft}
                 onChange={(e) => setPlanWeeksDraft(Number(e.target.value))}
-                className="w-16 bg-[#1A1F27] border border-[#C8F135]/40 rounded-lg px-2 py-1.5 text-xs font-mono text-white"
+                className="w-16 bg-elevated border border-accent/40 rounded-lg px-2 py-1.5 text-xs font-mono text-ink"
               />
-              <span className="text-xs text-[#8E99A8]">sem.</span>
+              <span className="text-xs text-ink-muted">sem.</span>
               <button
                 type="button"
                 onClick={async () => {
                   await onUpdatePlan(p.id, { durationWeeks: Math.max(1, Math.min(104, planWeeksDraft || 8)) });
                   setEditingPlanWeeksId(null);
                 }}
-                className="px-2.5 py-1.5 rounded-lg bg-[#C8F135] text-[#090C10] text-xs font-bold"
+                className="px-2.5 py-1.5 rounded-lg bg-accent text-accent-ink text-xs font-bold"
               >
                 OK
               </button>
@@ -600,7 +600,7 @@ export function WorkoutsView({
                 setPlanWeeksDraft(wks);
                 setEditingPlanWeeksId(p.id);
               }}
-              className="px-3 py-2 rounded-xl bg-[#1A1F27] border border-white/10 text-xs text-[#CBD3DE] hover:text-white transition"
+              className="px-3 py-2 rounded-xl bg-elevated border border-line text-xs text-ink-soft hover:text-ink transition"
             >
               Duração: {wks} sem.
             </button>
@@ -609,7 +609,7 @@ export function WorkoutsView({
           <button
             type="button"
             onClick={() => toggleExpandPlan(p.id, defaultExpanded)}
-            className="ml-auto px-3 py-2 rounded-xl bg-[#1A1F27] border border-white/10 text-xs font-semibold text-[#CBD3DE] hover:text-white inline-flex items-center gap-1.5 transition"
+            className="ml-auto px-3 py-2 rounded-xl bg-elevated border border-line text-xs font-semibold text-ink-soft hover:text-ink inline-flex items-center gap-1.5 transition"
           >
             {isExpanded ? (
               <>
@@ -631,29 +631,29 @@ export function WorkoutsView({
                 key={`${p.id}-sec-${sIdx}`}
                 className={`rounded-2xl p-4 border space-y-2.5 ${
                   sec.isWorkoutDay
-                    ? 'bg-[#181E26] border-white/10'
-                    : 'bg-[#141920] border-white/5'
+                    ? 'bg-surface-alt border-line'
+                    : 'bg-surface-alt border-line'
                 }`}
               >
                 <div className="flex items-center gap-2">
-                  {sec.isWorkoutDay && <Dumbbell className="w-4 h-4 text-[#C8F135] shrink-0" />}
-                  <h5 className="text-sm font-bold text-[#F4F6F9] leading-snug">{sec.title}</h5>
+                  {sec.isWorkoutDay && <Dumbbell className="w-4 h-4 text-accent shrink-0" />}
+                  <h5 className="text-sm font-bold text-ink leading-snug">{sec.title}</h5>
                 </div>
                 {sec.intro && (
-                  <p className="text-sm text-[#AEB8C5] leading-relaxed">{sec.intro}</p>
+                  <p className="text-sm text-ink-soft leading-relaxed">{sec.intro}</p>
                 )}
                 {sec.items.length > 0 && (
                   <div className="space-y-2 pt-0.5">
                     {sec.items.map((ex, eIdx) => (
                       <div key={eIdx} className="flex items-start gap-2.5 text-sm leading-relaxed">
                         {ex.num ? (
-                          <span className="mt-0.5 min-w-[1.5rem] h-6 px-1.5 rounded-lg bg-[#C8F135]/15 text-[#C8F135] text-xs font-bold font-mono flex items-center justify-center shrink-0">
+                          <span className="mt-0.5 min-w-[1.5rem] h-6 px-1.5 rounded-lg bg-accent/15 text-accent text-xs font-bold font-mono flex items-center justify-center shrink-0">
                             {ex.num}
                           </span>
                         ) : (
-                          <span className="w-2 h-2 rounded-full bg-[#C8F135] mt-2 shrink-0" />
+                          <span className="w-2 h-2 rounded-full bg-accent mt-2 shrink-0" />
                         )}
-                        <span className="text-[#E2E8F0] flex-1 min-w-0">{ex.text}</span>
+                        <span className="text-ink-body flex-1 min-w-0">{ex.text}</span>
                       </div>
                     ))}
                   </div>
@@ -662,7 +662,7 @@ export function WorkoutsView({
             ))}
 
             {p.deloadNote && (
-              <p className="text-xs sm:text-sm text-[#FF8F5E] bg-[#FF8F5E]/10 rounded-2xl p-3.5 border border-[#FF8F5E]/20 leading-relaxed">
+              <p className="text-xs sm:text-sm text-accent-2 bg-accent-2/10 rounded-2xl p-3.5 border border-accent-2/20 leading-relaxed">
                 <strong>Deload & segurança:</strong> {p.deloadNote}
               </p>
             )}
@@ -674,19 +674,19 @@ export function WorkoutsView({
 
   const activeHeroImage = getMuscleHeroImage(muscleGroup);
   const inputCls =
-    'w-full bg-[#1A1F27] border border-white/10 rounded-xl px-3 py-2 text-sm text-[#F4F6F9] focus:outline-none focus:border-[#C8F135]';
+    'w-full bg-elevated border border-line rounded-xl px-3 py-2 text-sm text-ink focus:outline-none focus:border-accent';
 
   return (
     <div className="space-y-6 min-w-0 max-w-full overflow-x-hidden">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div className="min-w-0">
           <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight">Diário de Treinamento</h1>
-          <p className="text-xs text-[#8E99A8] mt-1">
+          <p className="text-xs text-ink-muted mt-1">
             Registre cargas, repetições, descanso, RPE e acompanhe progressão segura com IA.
           </p>
         </div>
 
-        <div className="flex items-center gap-1 p-1 bg-[#13171D] rounded-xl border border-white/5 shrink-0">
+        <div className="flex items-center gap-1 p-1 bg-surface rounded-xl border border-line shrink-0">
           {[
             { id: 'logger' as const, label: 'Séries' },
             { id: 'programs' as const, label: 'Programas IA' },
@@ -696,7 +696,7 @@ export function WorkoutsView({
               type="button"
               onClick={() => setSubTab(t.id)}
               className={`px-3.5 py-2 text-xs font-semibold rounded-lg transition whitespace-nowrap ${
-                subTab === t.id ? 'bg-[#C8F135] text-[#090C10]' : 'text-[#9AA4B2] hover:text-white'
+                subTab === t.id ? 'bg-accent text-accent-ink' : 'text-ink-muted hover:text-ink'
               }`}
             >
               {t.label}
@@ -712,12 +712,12 @@ export function WorkoutsView({
           {completionBanner && (
             <div
               key={completionBanner.id}
-              className="animate-celebrate-pop rounded-3xl p-4 sm:p-5 bg-gradient-to-r from-[#C8F135]/20 via-[#1A2312] to-[#13171D] border border-[#C8F135]/50 shadow-lg shadow-[#C8F135]/10 flex flex-wrap items-center justify-between gap-3"
+              className="animate-celebrate-pop rounded-3xl p-4 sm:p-5 bg-gradient-to-r from-accent/20 via-surface-alt to-surface border border-accent/50 shadow-lg shadow-accent/10 flex flex-wrap items-center justify-between gap-3"
               role="status"
               aria-live="polite"
             >
               <div className="flex items-start gap-3.5 min-w-0">
-                <div className="w-11 h-11 rounded-2xl bg-[#C8F135] text-[#090C10] flex items-center justify-center shrink-0 animate-check-bounce">
+                <div className="w-11 h-11 rounded-2xl bg-accent text-accent-ink flex items-center justify-center shrink-0 animate-check-bounce">
                   {completionBanner.mode === 'day_done' ? (
                     <Trophy className="w-6 h-6 stroke-[2.2]" />
                   ) : (
@@ -725,21 +725,21 @@ export function WorkoutsView({
                   )}
                 </div>
                 <div className="min-w-0 space-y-0.5">
-                  <p className="text-sm sm:text-base font-extrabold text-[#F4F6F9] leading-tight">
+                  <p className="text-sm sm:text-base font-extrabold text-ink leading-tight">
                     {completionBanner.mode === 'day_done'
                       ? `${completionBanner.dayLabel} concluído!`
                       : 'Exercício concluído! Vamos para o próximo!'}
                   </p>
-                  <p className="text-xs sm:text-sm text-[#CBD3DE] leading-snug">
+                  <p className="text-xs sm:text-sm text-ink-soft leading-snug">
                     {completionBanner.mode === 'day_done' ? (
                       <>
-                        Você fechou todos os <span className="font-semibold text-[#C8F135]">{completionBanner.exerciseCount} exercícios</span> de hoje.
+                        Você fechou todos os <span className="font-semibold text-accent">{completionBanner.exerciseCount} exercícios</span> de hoje.
                       </>
                     ) : (
                       <>
-                        <span className="text-[#8E99A8] line-through">{completionBanner.completedName}</span>{' '}
-                        <ArrowRight className="w-3.5 h-3.5 inline text-[#C8F135] mx-0.5" />{' '}
-                        <span className="font-bold text-[#C8F135]">{completionBanner.nextName}</span>
+                        <span className="text-ink-muted line-through">{completionBanner.completedName}</span>{' '}
+                        <ArrowRight className="w-3.5 h-3.5 inline text-accent mx-0.5" />{' '}
+                        <span className="font-bold text-accent">{completionBanner.nextName}</span>
                       </>
                     )}
                   </p>
@@ -752,7 +752,7 @@ export function WorkoutsView({
                     type="button"
                     disabled={savingDaySession}
                     onClick={() => void handleSaveCompletedDay()}
-                    className="px-4 py-2 rounded-xl bg-[#C8F135] text-[#090C10] text-xs font-bold inline-flex items-center gap-1.5 hover:brightness-105 transition disabled:opacity-60"
+                    className="px-4 py-2 rounded-xl bg-accent text-accent-ink text-xs font-bold inline-flex items-center gap-1.5 hover:brightness-105 transition disabled:opacity-60"
                   >
                     {savingDaySession ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Check className="w-3.5 h-3.5 stroke-[3]" />}
                     Salvar treino
@@ -761,7 +761,7 @@ export function WorkoutsView({
                 <button
                   type="button"
                   onClick={() => setCompletionBanner(null)}
-                  className="p-2 rounded-xl bg-white/5 text-[#9AA4B2] hover:text-white transition"
+                  className="p-2 rounded-xl bg-elevated text-ink-muted hover:text-ink transition"
                   aria-label="Fechar aviso"
                 >
                   <X className="w-4 h-4" />
@@ -772,10 +772,10 @@ export function WorkoutsView({
 
           {/* Active Plan Day Selector & Exercise Queue */}
           {activePlan && currentDay && (
-            <div className="bg-[#13171D] rounded-3xl p-4 sm:p-5 border border-[#C8F135]/20 space-y-4">
+            <div className="bg-surface rounded-3xl p-4 sm:p-5 border border-accent/20 space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div className="min-w-0">
-                  <p className="text-xs font-semibold text-[#C8F135]">
+                  <p className="text-xs font-semibold text-accent">
                     Seguindo plano atual{timeline.active?.currentWeek ? ` · Semana ${timeline.active.currentWeek}/${timeline.active.durationWeeks}` : ''}
                   </p>
                   <h3 className="text-base font-bold truncate">{activePlan.name}</h3>
@@ -790,8 +790,8 @@ export function WorkoutsView({
                         onClick={() => handleSelectDay(day.id)}
                         className={`px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap transition ${
                           isSelected
-                            ? 'bg-[#C8F135] text-[#090C10]'
-                            : 'bg-[#1A1F27] text-[#9AA4B2] hover:text-white border border-white/5'
+                            ? 'bg-accent text-accent-ink'
+                            : 'bg-elevated text-ink-muted hover:text-ink border border-line'
                         }`}
                       >
                         {day.shortLabel}
@@ -804,14 +804,14 @@ export function WorkoutsView({
               {/* Overall Day Progress */}
               <div className="space-y-1.5">
                 <div className="flex items-center justify-between text-xs">
-                  <span className="text-[#9AA4B2] truncate pr-2">{currentDay.title}</span>
-                  <span className="font-mono tabular-nums font-semibold text-[#C8F135] shrink-0">
+                  <span className="text-ink-muted truncate pr-2">{currentDay.title}</span>
+                  <span className="font-mono tabular-nums font-semibold text-accent shrink-0">
                     {dayCompletedCount} / {currentDay.exercises.length} exercícios
                   </span>
                 </div>
-                <div className="h-1.5 rounded-full bg-white/10 overflow-hidden">
+                <div className="h-1.5 rounded-full bg-line-strong overflow-hidden">
                   <div
-                    className="h-full rounded-full bg-[#C8F135] transition-all duration-500"
+                    className="h-full rounded-full bg-accent transition-all duration-500"
                     style={{
                       width: `${Math.round((dayCompletedCount / Math.max(1, currentDay.exercises.length)) * 100)}%`,
                     }}
@@ -832,28 +832,28 @@ export function WorkoutsView({
                       onClick={() => applyPlanExercise(ex)}
                       className={`px-3 py-2 rounded-2xl border text-left shrink-0 transition flex items-center gap-2 ${
                         isCurrent
-                          ? 'bg-[#C8F135]/15 border-[#C8F135] text-[#F4F6F9]'
+                          ? 'bg-accent/15 border-accent text-ink'
                           : isDone
-                            ? 'bg-[#1A2312]/70 border-[#C8F135]/30 text-[#CBD3DE]'
-                            : 'bg-[#1A1F27] border-white/5 text-[#9AA4B2] hover:text-white'
+                            ? 'bg-accent/10/70 border-accent/30 text-ink-soft'
+                            : 'bg-elevated border-line text-ink-muted hover:text-ink'
                       }`}
                     >
                       <span
                         className={`w-5 h-5 rounded-full text-[11px] font-bold font-mono flex items-center justify-center shrink-0 ${
                           isDone
-                            ? 'bg-[#C8F135] text-[#090C10]'
+                            ? 'bg-accent text-accent-ink'
                             : isCurrent
-                              ? 'bg-[#C8F135]/25 text-[#C8F135]'
-                              : 'bg-white/10 text-[#8E99A8]'
+                              ? 'bg-accent/25 text-accent'
+                              : 'bg-line-strong text-ink-muted'
                         }`}
                       >
                         {isDone ? <Check className="w-3 h-3 stroke-[3]" /> : idx + 1}
                       </span>
                       <div className="min-w-0 max-w-[165px]">
-                        <p className={`text-xs font-semibold truncate ${isDone && !isCurrent ? 'line-through text-[#9AA4B2]' : ''}`}>
+                        <p className={`text-xs font-semibold truncate ${isDone && !isCurrent ? 'line-through text-ink-muted' : ''}`}>
                           {ex.name}
                         </p>
-                        <p className="text-[11px] font-mono tabular-nums text-[#8E99A8]">
+                        <p className="text-[11px] font-mono tabular-nums text-ink-muted">
                           {Math.min(doneSets, ex.targetSets)}/{ex.targetSets} séries
                           {ex.targetRepsLabel ? ` · ${ex.targetRepsLabel}` : ''}
                         </p>
@@ -868,7 +868,7 @@ export function WorkoutsView({
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
           <div className="lg:col-span-7 space-y-5">
             {/* Hero Exercise Photo Card */}
-            <div className="relative rounded-3xl overflow-hidden h-48 sm:h-56 border border-white/5 flex items-end p-5">
+            <div className="relative rounded-3xl overflow-hidden h-48 sm:h-56 border border-line flex items-end p-5">
               <img
                 key={activeHeroImage}
                 src={activeHeroImage}
@@ -876,35 +876,35 @@ export function WorkoutsView({
                 referrerPolicy="no-referrer"
                 className="absolute inset-0 w-full h-full object-cover transition-opacity duration-500"
               />
-              <div className="absolute inset-0 bg-gradient-to-t from-[#090C10] via-[#090C10]/60 to-transparent" />
+              <div className="absolute inset-0 bg-gradient-to-t from-[#090C10]/90 via-[#090C10]/60 to-transparent" />
               <div className="relative z-10 w-full flex flex-wrap items-end justify-between gap-3">
                 <div className="min-w-0">
-                  <p className="text-xs text-[#C8F135] font-medium">
+                  <p className="text-xs text-white/85 dark:text-accent font-medium">
                     {currentPlanExercise && currentDay
                       ? `${currentDay.shortLabel} · Exercício ${currentPlanExerciseIdx + 1} de ${currentDay.exercises.length}`
                       : 'Exercício em foco'}
                   </p>
-                  <h2 className="text-2xl font-extrabold tracking-tight leading-snug">{exerciseName || 'Selecione'}</h2>
+                  <h2 className="text-2xl font-extrabold tracking-tight leading-snug text-white">{exerciseName || 'Selecione'}</h2>
                   {currentPlanExercise && (
-                    <p className="text-xs text-[#CBD3DE] mt-0.5 font-mono tabular-nums">
+                    <p className="text-xs text-[#D5DCE6] mt-0.5 font-mono tabular-nums">
                       Meta: {currentPlanExercise.targetSets} séries
                       {currentPlanExercise.targetRepsLabel ? ` × ${currentPlanExercise.targetRepsLabel}` : ''}
                     </p>
                   )}
                 </div>
-                <div className="flex items-center gap-4 text-xs text-[#CBD3DE] shrink-0">
+                <div className="flex items-center gap-4 text-xs text-[#D5DCE6] shrink-0">
                   <span className="inline-flex items-center gap-1">
-                    <Dumbbell className="w-3.5 h-3.5 text-[#C8F135]" /> {muscleGroup}
+                    <Dumbbell className="w-3.5 h-3.5 text-white dark:text-accent" /> {muscleGroup}
                   </span>
                   <span className="inline-flex items-center gap-1 font-mono tabular-nums">
-                    <Clock className="w-3.5 h-3.5 text-[#FF8F5E]" /> {restSec}s
+                    <Clock className="w-3.5 h-3.5 text-[#FFBA96] dark:text-accent-2" /> {restSec}s
                   </span>
                 </div>
               </div>
             </div>
 
             {/* Working Sets Table */}
-            <div className="bg-[#13171D] rounded-3xl p-5 border border-white/5 space-y-4">
+            <div className="bg-surface rounded-3xl p-5 border border-line space-y-4">
               <div className="flex items-center justify-between gap-3 flex-wrap">
                 <h3 className="text-base font-bold">Séries registradas</h3>
                 <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
@@ -918,8 +918,8 @@ export function WorkoutsView({
                       }}
                       className={`px-2.5 py-1 rounded-lg text-[11px] font-medium whitespace-nowrap transition ${
                         exerciseName.toLowerCase() === ex.toLowerCase()
-                          ? 'bg-[#C8F135]/15 text-[#C8F135] border border-[#C8F135]/30'
-                          : 'bg-[#1A1F27] text-[#8E99A8] hover:text-white'
+                          ? 'bg-accent/15 text-accent border border-accent/30'
+                          : 'bg-elevated text-ink-muted hover:text-ink'
                       }`}
                     >
                       {ex}
@@ -931,7 +931,7 @@ export function WorkoutsView({
               <div className="overflow-x-auto">
                 <table className="w-full text-left border-collapse">
                   <thead>
-                    <tr className="text-[11px] text-[#7D8794] border-b border-white/5">
+                    <tr className="text-[11px] text-ink-faint border-b border-line">
                       <th className="py-2 pr-3 font-medium">Data</th>
                       <th className="py-2 pr-3 font-medium">Série</th>
                       <th className="py-2 pr-3 font-medium">Carga</th>
@@ -944,29 +944,29 @@ export function WorkoutsView({
                   <tbody>
                     {setsForExercise.length === 0 ? (
                       <tr>
-                        <td colSpan={7} className="py-8 text-center text-sm text-[#7D8794]">
+                        <td colSpan={7} className="py-8 text-center text-sm text-ink-faint">
                           Nenhuma série registrada para {exerciseName}. Adicione a primeira ao lado.
                         </td>
                       </tr>
                     ) : (
                       setsForExercise.map((s) => (
-                        <tr key={s.id} className="border-b border-white/5 text-sm">
-                          <td className="py-3 pr-3 font-mono tabular-nums text-xs text-[#8E99A8]">
+                        <tr key={s.id} className="border-b border-line text-sm">
+                          <td className="py-3 pr-3 font-mono tabular-nums text-xs text-ink-muted">
                             {s.date.slice(8, 10)}/{s.date.slice(5, 7)}
                           </td>
-                          <td className="py-3 pr-3 font-mono tabular-nums text-[#CBD3DE]">#{s.setNumber}</td>
-                          <td className="py-3 pr-3 font-mono tabular-nums font-semibold text-[#F4F6F9]">
+                          <td className="py-3 pr-3 font-mono tabular-nums text-ink-soft">#{s.setNumber}</td>
+                          <td className="py-3 pr-3 font-mono tabular-nums font-semibold text-ink">
                             {s.weightKg} kg
                           </td>
-                          <td className="py-3 pr-3 font-mono tabular-nums text-[#F4F6F9]">{s.reps}</td>
-                          <td className="py-3 pr-3 font-mono tabular-nums text-[#9AA4B2]">{s.rpe ?? '-'}</td>
+                          <td className="py-3 pr-3 font-mono tabular-nums text-ink">{s.reps}</td>
+                          <td className="py-3 pr-3 font-mono tabular-nums text-ink-muted">{s.rpe ?? '-'}</td>
                           <td className="py-3 pr-3">
                             {s.toFailure ? (
-                              <span className="inline-flex items-center gap-1 text-xs text-[#FF8F5E]">
+                              <span className="inline-flex items-center gap-1 text-xs text-accent-2">
                                 <Flame className="w-3.5 h-3.5" /> Sim
                               </span>
                             ) : (
-                              <span className="inline-flex items-center justify-center w-5 h-5 rounded-full bg-[#C8F135]/20 text-[#C8F135]">
+                              <span className="inline-flex items-center justify-center w-5 h-5 rounded-full bg-accent/20 text-accent">
                                 <Check className="w-3 h-3" />
                               </span>
                             )}
@@ -975,7 +975,7 @@ export function WorkoutsView({
                             <button
                               type="button"
                               onClick={() => onDeleteSet(s.id)}
-                              className="p-1.5 text-[#7D8794] hover:text-[#FF5C5C] transition"
+                              className="p-1.5 text-ink-faint hover:text-[#FF5C5C] transition"
                               aria-label="Excluir série"
                             >
                               <Trash2 className="w-4 h-4" />
@@ -990,10 +990,10 @@ export function WorkoutsView({
             </div>
 
             {/* Strength Progression Chart */}
-            <div className="bg-[#13171D] rounded-3xl p-5 border border-white/5 space-y-3">
+            <div className="bg-surface rounded-3xl p-5 border border-line space-y-3">
               <div className="flex items-center justify-between gap-2">
                 <div>
-                  <p className="text-xs text-[#8E99A8]">Evolução estimada (1RM Epley)</p>
+                  <p className="text-xs text-ink-muted">Evolução estimada (1RM Epley)</p>
                   <h3 className="text-base font-bold">{exerciseName}</h3>
                 </div>
                 <div className="flex items-center gap-2 flex-wrap">
@@ -1001,7 +1001,7 @@ export function WorkoutsView({
                     type="button"
                     onClick={handleAnalyze}
                     disabled={!isOnline || analyzing || sets.length === 0}
-                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#1A1F27] border border-[#C8F135]/30 text-[#C8F135] text-xs font-semibold hover:bg-[#232A35] transition disabled:opacity-50"
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-elevated border border-accent/30 text-accent text-xs font-semibold hover:bg-elevated-hover transition disabled:opacity-50"
                   >
                     {!isOnline ? (
                       <WifiOff className="w-3.5 h-3.5" />
@@ -1015,17 +1015,17 @@ export function WorkoutsView({
                   <button
                     type="button"
                     onClick={onOpenCoach}
-                    className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#C8F135]/10 text-[#C8F135] text-xs font-semibold hover:bg-[#C8F135]/20 transition"
+                    className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-accent/10 text-accent text-xs font-semibold hover:bg-accent/20 transition"
                   >
                     <MessageSquare className="w-3.5 h-3.5" />
                     Conversar
                   </button>
                 </div>
               </div>
-              <AreaLineChart data={strengthSeries} unit="kg" color="#C8F135" height={175} />
+              <AreaLineChart data={strengthSeries} unit="kg" color="var(--ms-accent)" height={175} />
               {analysisError && <p className="text-xs text-[#FF8A8A]">{analysisError}</p>}
               {analysis && (
-                <div className="p-4 rounded-2xl bg-[#1A1F27] border border-white/5 text-sm text-[#DCE2EA] whitespace-pre-wrap leading-relaxed">
+                <div className="p-4 rounded-2xl bg-elevated border border-line text-sm text-ink-body whitespace-pre-wrap leading-relaxed">
                   {analysis}
                 </div>
               )}
@@ -1034,10 +1034,10 @@ export function WorkoutsView({
 
           {/* Right Column: Add Set Form + Muscle Map */}
           <div className="lg:col-span-5 space-y-5">
-            <form onSubmit={handleAddSet} className="bg-[#13171D] rounded-3xl p-5 border border-white/5 space-y-4">
+            <form onSubmit={handleAddSet} className="bg-surface rounded-3xl p-5 border border-line space-y-4">
               <div className="flex items-center justify-between gap-2">
                 <h3 className="text-base font-bold">Registrar nova série</h3>
-                <span className="text-xs font-mono tabular-nums font-bold text-[#C8F135]">
+                <span className="text-xs font-mono tabular-nums font-bold text-accent">
                   {currentPlanExercise
                     ? todaySetsForActive >= currentPlanExercise.targetSets
                       ? `${todaySetsForActive}/${currentPlanExercise.targetSets} feitas`
@@ -1048,12 +1048,12 @@ export function WorkoutsView({
 
               {/* Visual Set Scale / Step Marker */}
               {currentPlanExercise && (
-                <div className="bg-[#1A1F27] rounded-2xl p-3.5 border border-white/5 space-y-2.5">
+                <div className="bg-elevated rounded-2xl p-3.5 border border-line space-y-2.5">
                   <div className="flex items-center justify-between gap-2 text-xs">
-                    <span className="text-[#CBD3DE] font-medium">
+                    <span className="text-ink-soft font-medium">
                       Progresso das séries
                     </span>
-                    <span className="font-mono tabular-nums text-[#8E99A8]">
+                    <span className="font-mono tabular-nums text-ink-muted">
                       {Math.min(todaySetsForActive, currentPlanExercise.targetSets)} / {currentPlanExercise.targetSets}
                     </span>
                   </div>
@@ -1067,18 +1067,18 @@ export function WorkoutsView({
                           <div
                             className={`w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold font-mono shrink-0 transition-all duration-300 ${
                               done
-                                ? 'bg-[#C8F135] text-[#090C10]'
+                                ? 'bg-accent text-accent-ink'
                                 : isActiveStep
-                                  ? 'bg-[#C8F135]/15 border-2 border-[#C8F135] text-[#C8F135] scale-105'
-                                  : 'bg-[#13171D] border border-white/10 text-[#6F7A88]'
+                                  ? 'bg-accent/15 border-2 border-accent text-accent scale-105'
+                                  : 'bg-surface border border-line text-ink-faint'
                             }`}
                           >
                             {done ? <Check className="w-4 h-4 stroke-[3]" /> : stepNum}
                           </div>
                           {sIdx < currentPlanExercise.targetSets - 1 && (
-                            <div className="flex-1 h-1 rounded-full bg-white/10 overflow-hidden min-w-[8px]">
+                            <div className="flex-1 h-1 rounded-full bg-line-strong overflow-hidden min-w-[8px]">
                               <div
-                                className={`h-full rounded-full bg-[#C8F135] transition-all duration-300 ${
+                                className={`h-full rounded-full bg-accent transition-all duration-300 ${
                                   done ? 'w-full' : 'w-0'
                                 }`}
                               />
@@ -1089,9 +1089,9 @@ export function WorkoutsView({
                     })}
                   </div>
                   {currentPlanExercise.targetRepsLabel && (
-                    <p className="text-xs text-[#9AA4B2]">
-                      Alvo: <span className="font-mono text-[#F4F6F9]">{currentPlanExercise.targetRepsLabel}</span>
-                      {' · '}Descanso: <span className="font-mono text-[#F4F6F9]">{currentPlanExercise.restSec}s</span>
+                    <p className="text-xs text-ink-muted">
+                      Alvo: <span className="font-mono text-ink">{currentPlanExercise.targetRepsLabel}</span>
+                      {' · '}Descanso: <span className="font-mono text-ink">{currentPlanExercise.restSec}s</span>
                     </p>
                   )}
                 </div>
@@ -1099,7 +1099,7 @@ export function WorkoutsView({
 
               <div className="space-y-3">
                 <div className="space-y-1">
-                  <label className="text-xs text-[#9AA4B2]">Exercício</label>
+                  <label className="text-xs text-ink-muted">Exercício</label>
                   <input
                     className={inputCls}
                     value={exerciseName}
@@ -1110,7 +1110,7 @@ export function WorkoutsView({
                   />
                 </div>
                 <div className="space-y-1">
-                  <label className="text-xs text-[#9AA4B2]">Grupo muscular</label>
+                  <label className="text-xs text-ink-muted">Grupo muscular</label>
                   <select className={inputCls} value={muscleGroup} onChange={(e) => setMuscleGroup(e.target.value)}>
                     {MUSCLE_GROUPS.map((m) => (
                       <option key={m} value={m}>
@@ -1121,7 +1121,7 @@ export function WorkoutsView({
                 </div>
                 <div className="grid grid-cols-2 gap-3">
                   <div className="space-y-1">
-                    <label className="text-xs text-[#9AA4B2]">Peso (kg)</label>
+                    <label className="text-xs text-ink-muted">Peso (kg)</label>
                     <input
                       className={`${inputCls} font-mono tabular-nums`}
                       type="number"
@@ -1133,7 +1133,7 @@ export function WorkoutsView({
                     />
                   </div>
                   <div className="space-y-1">
-                    <label className="text-xs text-[#9AA4B2]">Repetições</label>
+                    <label className="text-xs text-ink-muted">Repetições</label>
                     <input
                       className={`${inputCls} font-mono tabular-nums`}
                       type="number"
@@ -1144,7 +1144,7 @@ export function WorkoutsView({
                     />
                   </div>
                   <div className="space-y-1">
-                    <label className="text-xs text-[#9AA4B2]">Descanso (seg)</label>
+                    <label className="text-xs text-ink-muted">Descanso (seg)</label>
                     <input
                       className={`${inputCls} font-mono tabular-nums`}
                       type="number"
@@ -1155,7 +1155,7 @@ export function WorkoutsView({
                     />
                   </div>
                   <div className="space-y-1">
-                    <label className="text-xs text-[#9AA4B2]">Esforço (RPE 1–10)</label>
+                    <label className="text-xs text-ink-muted">Esforço (RPE 1–10)</label>
                     <input
                       className={`${inputCls} font-mono tabular-nums`}
                       type="number"
@@ -1167,7 +1167,7 @@ export function WorkoutsView({
                     />
                   </div>
                 </div>
-                <label className="flex items-center gap-2.5 text-xs text-[#CBD3DE] cursor-pointer py-1">
+                <label className="flex items-center gap-2.5 text-xs text-ink-soft cursor-pointer py-1">
                   <input
                     type="checkbox"
                     checked={toFailure}
@@ -1177,7 +1177,7 @@ export function WorkoutsView({
                   Chegou até a falha muscular
                 </label>
                 <div className="space-y-1">
-                  <label className="text-xs text-[#9AA4B2]">Observações (opcional)</label>
+                  <label className="text-xs text-ink-muted">Observações (opcional)</label>
                   <input
                     className={inputCls}
                     placeholder="Ex: execução controlada, pausa no peito"
@@ -1190,7 +1190,7 @@ export function WorkoutsView({
               <button
                 type="submit"
                 disabled={savingSet}
-                className="w-full h-12 rounded-2xl bg-[#C8F135] text-[#090C10] font-bold text-sm flex items-center justify-center gap-2 hover:brightness-105 active:scale-[0.99] transition disabled:opacity-60"
+                className="w-full h-12 rounded-2xl bg-accent text-accent-ink font-bold text-sm flex items-center justify-center gap-2 hover:brightness-105 active:scale-[0.99] transition disabled:opacity-60"
               >
                 {savingSet ? (
                   <Loader2 className="w-4 h-4 animate-spin" />
@@ -1210,12 +1210,12 @@ export function WorkoutsView({
             </form>
 
             {/* Muscle Anatomy Card (Screenshot 2 inspired) */}
-            <div className="bg-[#13171D] rounded-3xl p-5 border border-white/5 flex items-center gap-4">
+            <div className="bg-surface rounded-3xl p-5 border border-line flex items-center gap-4">
               <MuscleAnatomySvg muscleGroup={muscleGroup} />
               <div className="space-y-1.5 min-w-0">
-                <p className="text-xs font-semibold text-[#C8F135]">Foco biomecânico</p>
+                <p className="text-xs font-semibold text-accent">Foco biomecânico</p>
                 <p className="text-sm font-bold">{muscleGroup}</p>
-                <p className="text-xs text-[#8E99A8] leading-relaxed">
+                <p className="text-xs text-ink-muted leading-relaxed">
                   Mantenha estabilidade escapular, amplitude controlada e aumente a carga apenas quando atingir o topo da faixa de repetições com boa técnica.
                 </p>
               </div>
@@ -1228,23 +1228,23 @@ export function WorkoutsView({
       {/* --- SUBTAB 2: AI TRAINER PROGRAMS & ANNUAL ROADMAP --- */}
       {subTab === 'programs' && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-          <div className="lg:col-span-5 bg-[#13171D] rounded-3xl p-5 border border-white/5 space-y-4">
+          <div className="lg:col-span-5 bg-surface rounded-3xl p-5 border border-line space-y-4">
             <div className="space-y-1">
-              <p className="text-xs font-semibold text-[#C8F135] inline-flex items-center gap-1.5">
+              <p className="text-xs font-semibold text-accent inline-flex items-center gap-1.5">
                 <Sparkles className="w-3.5 h-3.5" /> Personal Trainer IA
               </p>
               <h3 className="text-lg font-bold">Montar plano estruturado</h3>
-              <p className="text-xs text-[#8E99A8] leading-relaxed">
+              <p className="text-xs text-ink-muted leading-relaxed">
                 Gere um ciclo anual em fases sequenciais por semanas ou apenas uma fase nova.
               </p>
             </div>
 
-            <div className="grid grid-cols-2 gap-2 p-1 bg-[#1A1F27] rounded-xl">
+            <div className="grid grid-cols-2 gap-2 p-1 bg-elevated rounded-xl">
               <button
                 type="button"
                 onClick={() => setPlanMode('annual')}
                 className={`py-2 px-2 rounded-lg text-xs font-bold transition ${
-                  planMode === 'annual' ? 'bg-[#C8F135] text-[#090C10]' : 'text-[#9AA4B2] hover:text-white'
+                  planMode === 'annual' ? 'bg-accent text-accent-ink' : 'text-ink-muted hover:text-ink'
                 }`}
               >
                 Plano anual (4 fases)
@@ -1253,7 +1253,7 @@ export function WorkoutsView({
                 type="button"
                 onClick={() => setPlanMode('single')}
                 className={`py-2 px-2 rounded-lg text-xs font-bold transition ${
-                  planMode === 'single' ? 'bg-[#C8F135] text-[#090C10]' : 'text-[#9AA4B2] hover:text-white'
+                  planMode === 'single' ? 'bg-accent text-accent-ink' : 'text-ink-muted hover:text-ink'
                 }`}
               >
                 Fase única
@@ -1261,7 +1261,7 @@ export function WorkoutsView({
             </div>
 
             <div className="space-y-2">
-              <label className="text-xs text-[#9AA4B2]">Divisão de treinamento</label>
+              <label className="text-xs text-ink-muted">Divisão de treinamento</label>
               <div className="grid grid-cols-3 gap-2">
                 {SPLIT_OPTIONS.map((sp) => (
                   <button
@@ -1270,8 +1270,8 @@ export function WorkoutsView({
                     onClick={() => setSplitType(sp)}
                     className={`py-2 px-2.5 rounded-xl text-xs font-semibold border transition whitespace-nowrap ${
                       splitType === sp
-                        ? 'bg-[#C8F135] text-[#090C10] border-[#C8F135]'
-                        : 'bg-[#1A1F27] text-[#CBD3DE] border-white/10'
+                        ? 'bg-accent text-accent-ink border-accent'
+                        : 'bg-elevated text-ink-soft border-line'
                     }`}
                   >
                     {sp}
@@ -1282,7 +1282,7 @@ export function WorkoutsView({
 
             {planMode === 'single' && (
               <div className="space-y-1">
-                <label className="text-xs text-[#9AA4B2]">Duração da fase (semanas)</label>
+                <label className="text-xs text-ink-muted">Duração da fase (semanas)</label>
                 <input
                   type="number"
                   min={2}
@@ -1295,7 +1295,7 @@ export function WorkoutsView({
             )}
 
             <div className="space-y-1">
-              <label className="text-xs text-[#9AA4B2]">Pausa recente ou observação (opcional)</label>
+              <label className="text-xs text-ink-muted">Pausa recente ou observação (opcional)</label>
               <textarea
                 rows={3}
                 className={inputCls}
@@ -1312,7 +1312,7 @@ export function WorkoutsView({
               type="button"
               onClick={handleGeneratePlan}
               disabled={!isOnline || generatingPlan}
-              className="w-full h-11 rounded-2xl bg-[#C8F135] text-[#090C10] font-bold text-sm flex items-center justify-center gap-2 hover:brightness-105 transition disabled:opacity-60"
+              className="w-full h-11 rounded-2xl bg-accent text-accent-ink font-bold text-sm flex items-center justify-center gap-2 hover:brightness-105 transition disabled:opacity-60"
             >
               {!isOnline ? (
                 <WifiOff className="w-4 h-4" />
@@ -1333,21 +1333,21 @@ export function WorkoutsView({
 
           <div className="lg:col-span-7 space-y-5">
             {plans.length === 0 ? (
-              <div className="bg-[#13171D] rounded-3xl p-8 border border-white/5 text-center space-y-2">
-                <Calendar className="w-7 h-7 text-[#6F7A88] mx-auto" />
-                <p className="text-sm text-[#9AA4B2]">
+              <div className="bg-surface rounded-3xl p-8 border border-line text-center space-y-2">
+                <Calendar className="w-7 h-7 text-ink-faint mx-auto" />
+                <p className="text-sm text-ink-muted">
                   Nenhum programa salvo ainda. Gere um plano anual em fases ou uma fase única ao lado.
                 </p>
               </div>
             ) : (
               <>
                 {timeline.totalWeeks > 0 && (
-                  <div className="bg-[#13171D] rounded-2xl p-4 border border-white/5 flex flex-wrap items-center justify-between gap-2 text-xs">
-                    <span className="inline-flex items-center gap-2 font-semibold text-[#F4F6F9]">
-                      <Layers className="w-4 h-4 text-[#C8F135]" />
+                  <div className="bg-surface rounded-2xl p-4 border border-line flex flex-wrap items-center justify-between gap-2 text-xs">
+                    <span className="inline-flex items-center gap-2 font-semibold text-ink">
+                      <Layers className="w-4 h-4 text-accent" />
                       Ciclo planejado: {timeline.items.length} {timeline.items.length === 1 ? 'fase' : 'fases'}
                     </span>
-                    <span className="font-mono text-[#C8F135] font-bold">
+                    <span className="font-mono text-accent font-bold">
                       {timeline.totalWeeks} semanas no total
                     </span>
                   </div>
@@ -1355,14 +1355,14 @@ export function WorkoutsView({
 
                 {timeline.active && (
                   <div className="space-y-3">
-                    <h3 className="text-sm font-bold text-[#C8F135]">Plano atual</h3>
+                    <h3 className="text-sm font-bold text-accent">Plano atual</h3>
                     {renderPlanCard(timeline.active, true)}
                   </div>
                 )}
 
                 {timeline.upcoming.length > 0 && (
                   <div className="space-y-3">
-                    <h3 className="text-sm font-bold text-[#FF8F5E]">
+                    <h3 className="text-sm font-bold text-accent-2">
                       Próximos planos na sequência ({timeline.upcoming.length})
                     </h3>
                     {timeline.upcoming.map((item) => renderPlanCard(item, false))}
@@ -1371,7 +1371,7 @@ export function WorkoutsView({
 
                 {timeline.completed.length > 0 && (
                   <div className="space-y-3">
-                    <h3 className="text-sm font-bold text-[#8E99A8]">
+                    <h3 className="text-sm font-bold text-ink-muted">
                       Fases concluídas ({timeline.completed.length})
                     </h3>
                     {timeline.completed.map((item) => renderPlanCard(item, false))}

@@ -15,8 +15,8 @@ export function ProgressRing({
   max,
   size = 104,
   strokeWidth = 9,
-  color = '#C8F135',
-  trackColor = 'rgba(255,255,255,0.08)',
+  color = 'var(--ms-accent)',
+  trackColor = 'var(--ms-grid-line)',
   children,
 }: RingProps) {
   const safeMax = Math.max(1, max);
@@ -73,7 +73,7 @@ interface AreaLineChartProps {
 export function AreaLineChart({
   data,
   unit,
-  color = '#C8F135',
+  color = 'var(--ms-accent)',
   height = 180,
   lowThreshold,
   highThreshold,
@@ -82,7 +82,7 @@ export function AreaLineChart({
     return (
       <div
         style={{ height }}
-        className="flex items-center justify-center text-sm text-[#7D8794] border border-dashed border-white/10 rounded-2xl"
+        className="flex items-center justify-center text-sm text-ink-faint border border-dashed border-line-strong rounded-2xl"
       >
         Registre mais medições para visualizar o gráfico.
       </div>
@@ -134,8 +134,8 @@ export function AreaLineChart({
           const v = maxVal - t * (maxVal - minVal);
           return (
             <g key={t}>
-              <line x1={padX} x2={w - padX} y1={y} y2={y} stroke="rgba(255,255,255,0.06)" strokeDasharray="3 4" />
-              <text x={2} y={y + 4} fill="#6F7A88" fontSize="10" fontFamily="JetBrains Mono, monospace">
+              <line x1={padX} x2={w - padX} y1={y} y2={y} stroke="var(--ms-grid-line)" strokeDasharray="3 4" />
+              <text x={2} y={y + 4} fill="var(--ms-text-faint)" fontSize="10" fontFamily="JetBrains Mono, monospace">
                 {Math.round(v)}
               </text>
             </g>
@@ -172,13 +172,13 @@ export function AreaLineChart({
 
         {data.map((d, i) => (
           <g key={`${d.label}-${i}`}>
-            <circle cx={xOf(i)} cy={yOf(d.value)} r={i === data.length - 1 ? 5 : 3.2} fill={color} stroke="#090C10" strokeWidth="1.5" />
+            <circle cx={xOf(i)} cy={yOf(d.value)} r={i === data.length - 1 ? 5 : 3.2} fill={color} stroke="var(--ms-bg)" strokeWidth="1.5" />
             {(data.length <= 7 || i === 0 || i === data.length - 1 || i % Math.ceil(data.length / 5) === 0) && (
               <text
                 x={xOf(i)}
                 y={h - 4}
                 textAnchor="middle"
-                fill="#7D8794"
+                fill="var(--ms-text-faint)"
                 fontSize="10"
                 fontFamily="JetBrains Mono, monospace"
               >
@@ -194,7 +194,7 @@ export function AreaLineChart({
             x="37"
             y="13"
             textAnchor="middle"
-            fill="#090C10"
+            fill="var(--ms-accent-ink)"
             fontSize="10"
             fontWeight="700"
             fontFamily="JetBrains Mono, monospace"
@@ -217,7 +217,7 @@ export function MuscleDonutChart({ slices }: { slices: DonutSlice[] }) {
   const total = slices.reduce((acc, s) => acc + s.value, 0);
   if (total === 0) {
     return (
-      <div className="text-sm text-[#7D8794] py-6 text-center">
+      <div className="text-sm text-ink-faint py-6 text-center">
         Registre séries para ver seu foco muscular.
       </div>
     );
@@ -258,9 +258,9 @@ export function MuscleDonutChart({ slices }: { slices: DonutSlice[] }) {
             <div key={s.label} className="flex items-center justify-between text-sm gap-3">
               <div className="flex items-center gap-2 min-w-0">
                 <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: s.color }} />
-                <span className="text-[#CBD3DE] truncate">{s.label}</span>
+                <span className="text-ink-soft truncate">{s.label}</span>
               </div>
-              <span className="font-mono tabular-nums text-[#F4F6F9] font-medium">{pct}%</span>
+              <span className="font-mono tabular-nums text-ink font-medium">{pct}%</span>
             </div>
           );
         })}
@@ -278,13 +278,13 @@ export function MuscleAnatomySvg({ muscleGroup }: { muscleGroup: string }) {
   const isLegs = g.includes('perna') || g.includes('coxa') || g.includes('quad') || g.includes('glút') || g.includes('panturr');
   const isCore = g.includes('abd') || g.includes('core');
 
-  const hi = '#C8F135';
-  const base = '#2C3440';
+  const hi = 'var(--ms-accent)';
+  const base = 'var(--ms-elevated-hover)';
 
   return (
     <svg viewBox="0 0 110 150" className="w-20 h-28 shrink-0" aria-label={`Mapa muscular: ${muscleGroup}`}>
       {/* Head */}
-      <circle cx="55" cy="18" r="10" fill={base} stroke="rgba(255,255,255,0.12)" strokeWidth="1" />
+      <circle cx="55" cy="18" r="10" fill={base} stroke="var(--ms-border-strong)" strokeWidth="1" />
       {/* Shoulders */}
       <ellipse cx="30" cy="40" rx="10" ry="7" fill={isShoulders ? hi : base} opacity={isShoulders ? 0.95 : 0.85} />
       <ellipse cx="80" cy="40" rx="10" ry="7" fill={isShoulders ? hi : base} opacity={isShoulders ? 0.95 : 0.85} />

@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="pt-BR" class="dark">
+<html lang="pt-BR" class="dark" data-theme="obsidian">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
@@ -28,8 +28,29 @@
       href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;1,9..40,400&family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap"
       rel="stylesheet"
     />
+    <script>
+      (function () {
+        try {
+          var t = localStorage.getItem('meushape_theme') || 'obsidian';
+          var map = {
+            obsidian: { dark: true, color: '#090C10' },
+            midnight: { dark: true, color: '#050B14' },
+            ember: { dark: true, color: '#0C0908' },
+            emerald: { dark: true, color: '#020605' },
+            light: { dark: false, color: '#F2F4F7' }
+          };
+          var cfg = map[t] || map.obsidian;
+          var key = map[t] ? t : 'obsidian';
+          document.documentElement.setAttribute('data-theme', key);
+          document.documentElement.classList.toggle('dark', cfg.dark);
+          document.documentElement.style.colorScheme = cfg.dark ? 'dark' : 'light';
+          var m = document.querySelector('meta[name="theme-color"]');
+          if (m) m.setAttribute('content', cfg.color);
+        } catch (e) {}
+      })();
+    </script>
   </head>
-  <body class="bg-[#090C10] text-[#F4F6F9] antialiased selection:bg-[#C8F135]/30 selection:text-white">
+  <body class="bg-canvas text-ink antialiased selection:bg-accent/30 selection:text-ink">
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

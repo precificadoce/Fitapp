@@ -1,14 +1,179 @@
 @import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
 
-@theme {
+/* Default theme: Obsidian (Lime & Charcoal) */
+:root,
+:root[data-theme="obsidian"] {
+  --ms-bg: #090C10;
+  --ms-bar: #0D1116;
+  --ms-footer: #0F1318;
+  --ms-surface: #13171D;
+  --ms-surface-alt: #181E26;
+  --ms-elevated: #1A1F27;
+  --ms-elevated-hover: #232A35;
+  --ms-accent: #C8F135;
+  --ms-accent-ink: #090C10;
+  --ms-accent-2: #FF8F5E;
+  --ms-accent-2-ink: #090C10;
+  --ms-text: #F4F6F9;
+  --ms-text-body: #E8EDF4;
+  --ms-text-soft: #CBD3DE;
+  --ms-text-muted: #8E99A8;
+  --ms-text-faint: #7D8794;
+  --ms-border: rgba(255, 255, 255, 0.08);
+  --ms-border-strong: rgba(255, 255, 255, 0.14);
+  --ms-shadow-card: none;
+  --ms-card-border-w: 1px;
+  --ms-grid-line: rgba(255, 255, 255, 0.06);
+  --radius-3xl: 1.5rem;
+  --radius-2xl: 1rem;
+  --radius-xl: 0.75rem;
+  --radius-lg: 0.5rem;
+}
+
+/* Midnight Ocean — Technical cyan & sharper geometry */
+:root[data-theme="midnight"] {
+  --ms-bg: #050B14;
+  --ms-bar: #081120;
+  --ms-footer: #091323;
+  --ms-surface: #0D1626;
+  --ms-surface-alt: #111D32;
+  --ms-elevated: #15233B;
+  --ms-elevated-hover: #1D2E4C;
+  --ms-accent: #38BDF8;
+  --ms-accent-ink: #04101C;
+  --ms-accent-2: #A78BFA;
+  --ms-accent-2-ink: #0A071A;
+  --ms-text: #F1F5F9;
+  --ms-text-body: #E2E8F0;
+  --ms-text-soft: #C4D1E2;
+  --ms-text-muted: #8BA0BC;
+  --ms-text-faint: #6D84A3;
+  --ms-border: rgba(56, 189, 248, 0.18);
+  --ms-border-strong: rgba(56, 189, 248, 0.34);
+  --ms-shadow-card: 0 0 0 1px rgba(56, 189, 248, 0.06), 0 10px 28px -18px rgba(56, 189, 248, 0.35);
+  --ms-card-border-w: 1px;
+  --ms-grid-line: rgba(148, 197, 255, 0.09);
+  --radius-3xl: 0.875rem;
+  --radius-2xl: 0.625rem;
+  --radius-xl: 0.4375rem;
+  --radius-lg: 0.3125rem;
+}
+
+/* Ember Forge — Athletic carbon & orange with sharp blocky edges */
+:root[data-theme="ember"] {
+  --ms-bg: #0C0908;
+  --ms-bar: #120E0C;
+  --ms-footer: #140F0D;
+  --ms-surface: #181210;
+  --ms-surface-alt: #1F1814;
+  --ms-elevated: #241C18;
+  --ms-elevated-hover: #302520;
+  --ms-accent: #FF7A2F;
+  --ms-accent-ink: #120905;
+  --ms-accent-2: #FACC15;
+  --ms-accent-2-ink: #141004;
+  --ms-text: #FAF5F2;
+  --ms-text-body: #F0E7E1;
+  --ms-text-soft: #D6C7BD;
+  --ms-text-muted: #A69489;
+  --ms-text-faint: #8C7A70;
+  --ms-border: rgba(255, 122, 47, 0.22);
+  --ms-border-strong: rgba(255, 122, 47, 0.40);
+  --ms-shadow-card: 0 8px 24px -18px rgba(255, 122, 47, 0.28);
+  --ms-card-border-w: 1.5px;
+  --ms-grid-line: rgba(255, 196, 150, 0.08);
+  --radius-3xl: 0.5rem;
+  --radius-2xl: 0.375rem;
+  --radius-xl: 0.25rem;
+  --radius-lg: 0.1875rem;
+}
+
+/* OLED Emerald — Deep black with soft organic rounded elements */
+:root[data-theme="emerald"] {
+  --ms-bg: #020605;
+  --ms-bar: #050B0A;
+  --ms-footer: #060D0B;
+  --ms-surface: #0A1412;
+  --ms-surface-alt: #0E1B18;
+  --ms-elevated: #12221E;
+  --ms-elevated-hover: #19302A;
+  --ms-accent: #10E5A3;
+  --ms-accent-ink: #02150E;
+  --ms-accent-2: #38BDF8;
+  --ms-accent-2-ink: #02101A;
+  --ms-text: #ECFEF8;
+  --ms-text-body: #D6F5EB;
+  --ms-text-soft: #B2DDD0;
+  --ms-text-muted: #7FAE9F;
+  --ms-text-faint: #659184;
+  --ms-border: rgba(16, 229, 163, 0.16);
+  --ms-border-strong: rgba(16, 229, 163, 0.32);
+  --ms-shadow-card: 0 12px 30px -20px rgba(16, 229, 163, 0.3);
+  --ms-card-border-w: 1px;
+  --ms-grid-line: rgba(16, 229, 163, 0.08);
+  --radius-3xl: 1.75rem;
+  --radius-2xl: 1.375rem;
+  --radius-xl: 1rem;
+  --radius-lg: 0.75rem;
+}
+
+/* Editorial Light — Crisp alabaster canvas with pure white cards */
+:root[data-theme="light"] {
+  --ms-bg: #F2F4F7;
+  --ms-bar: #FFFFFF;
+  --ms-footer: #F8FAFC;
+  --ms-surface: #FFFFFF;
+  --ms-surface-alt: #F4F6F9;
+  --ms-elevated: #EBEEF3;
+  --ms-elevated-hover: #E0E5EC;
+  --ms-accent: #111827;
+  --ms-accent-ink: #FFFFFF;
+  --ms-accent-2: #EA580C;
+  --ms-accent-2-ink: #FFFFFF;
+  --ms-text: #0F172A;
+  --ms-text-body: #1E293B;
+  --ms-text-soft: #334155;
+  --ms-text-muted: #526071;
+  --ms-text-faint: #64748B;
+  --ms-border: rgba(15, 23, 42, 0.10);
+  --ms-border-strong: rgba(15, 23, 42, 0.20);
+  --ms-shadow-card: 0 2px 10px -4px rgba(15, 23, 42, 0.08), 0 1px 2px rgba(15, 23, 42, 0.04);
+  --ms-card-border-w: 1px;
+  --ms-grid-line: rgba(15, 23, 42, 0.08);
+  --radius-3xl: 1.25rem;
+  --radius-2xl: 0.875rem;
+  --radius-xl: 0.625rem;
+  --radius-lg: 0.5rem;
+}
+
+@theme inline {
   --font-display: "Plus Jakarta Sans", system-ui, sans-serif;
   --font-sans: "DM Sans", system-ui, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, monospace;
-  --color-obsidian: #090C10;
-  --color-surface: #13171D;
-  --color-surface-elevated: #1A1F27;
-  --color-lime-accent: #C8F135;
-  --color-peach-accent: #FF8F5E;
+  --color-canvas: var(--ms-bg);
+  --color-bar: var(--ms-bar);
+  --color-footer: var(--ms-footer);
+  --color-surface: var(--ms-surface);
+  --color-surface-alt: var(--ms-surface-alt);
+  --color-elevated: var(--ms-elevated);
+  --color-elevated-hover: var(--ms-elevated-hover);
+  --color-accent: var(--ms-accent);
+  --color-accent-ink: var(--ms-accent-ink);
+  --color-accent-2: var(--ms-accent-2);
+  --color-accent-2-ink: var(--ms-accent-2-ink);
+  --color-ink: var(--ms-text);
+  --color-ink-body: var(--ms-text-body);
+  --color-ink-soft: var(--ms-text-soft);
+  --color-ink-muted: var(--ms-text-muted);
+  --color-ink-faint: var(--ms-text-faint);
+  --color-line: var(--ms-border);
+  --color-line-strong: var(--ms-border-strong);
+  /* Legacy aliases */
+  --color-obsidian: var(--ms-bg);
+  --color-surface-elevated: var(--ms-elevated);
+  --color-lime-accent: var(--ms-accent);
+  --color-peach-accent: var(--ms-accent-2);
 }
 
 @layer base {
@@ -24,10 +189,11 @@
 
   html,
   body {
-    background-color: #090C10;
-    color: #F4F6F9;
+    background-color: var(--ms-bg);
+    color: var(--ms-text);
     font-family: "DM Sans", system-ui, sans-serif;
     overflow-x: hidden;
+    transition: background-color 180ms ease, color 180ms ease;
   }
 
   h1,
@@ -35,6 +201,16 @@
   h3,
   h4 {
     font-family: "Plus Jakarta Sans", system-ui, sans-serif;
+  }
+}
+
+@layer components {
+  .bg-surface {
+    box-shadow: var(--ms-shadow-card);
+  }
+
+  .border.border-line {
+    border-width: var(--ms-card-border-w);
   }
 }
 

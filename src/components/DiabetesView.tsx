@@ -113,22 +113,22 @@ export function DiabetesView({
   };
 
   const inputCls =
-    'w-full bg-[#1A1F27] border border-white/10 rounded-xl px-3 py-2 text-sm text-[#F4F6F9] focus:outline-none focus:border-[#FF8F5E]';
+    'w-full bg-elevated border border-line rounded-xl px-3 py-2 text-sm text-ink focus:outline-none focus:border-accent-2';
 
   return (
     <div className="space-y-6">
       <div>
         <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight">Modo Especial para Diabetes</h1>
-        <p className="text-xs text-[#8E99A8] mt-1">
+        <p className="text-xs text-ink-muted mt-1">
           Organização de glicemia, carboidratos, exercícios e anotações para levar às suas consultas.
         </p>
       </div>
 
       {/* Mandatory Safety Disclaimer */}
-      <div className="bg-[#1A1F27] rounded-2xl p-4 border border-[#FF8F5E]/35 flex items-start gap-3">
-        <ShieldAlert className="w-5 h-5 text-[#FF8F5E] shrink-0 mt-0.5" />
-        <div className="space-y-1 text-xs text-[#DCE2EA] leading-relaxed">
-          <p className="font-bold text-[#F4F6F9]">Aviso obrigatório de segurança</p>
+      <div className="bg-elevated rounded-2xl p-4 border border-accent-2/35 flex items-start gap-3">
+        <ShieldAlert className="w-5 h-5 text-accent-2 shrink-0 mt-0.5" />
+        <div className="space-y-1 text-xs text-ink-body leading-relaxed">
+          <p className="font-bold text-ink">Aviso obrigatório de segurança</p>
           <p>
             Este módulo tem finalidade estritamente educativa e organizacional. O meushape <strong>não calcula, não prescreve e não altera doses de insulina</strong> ou medicamentos, não realiza diagnósticos e não substitui seu endocrinologista ou nutricionista.
           </p>
@@ -139,7 +139,7 @@ export function DiabetesView({
       {activeAlert && (
         <div className="bg-[#FF5C5C]/10 border border-[#FF5C5C]/35 rounded-2xl p-4 flex items-start gap-3">
           <AlertTriangle className="w-5 h-5 text-[#FF8A8A] shrink-0 mt-0.5" />
-          <div className="text-xs text-[#FFD2D2] leading-relaxed">
+          <div className="text-xs text-ink-body leading-relaxed">
             <p className="font-bold">
               Atenção educativa: última medição ({activeAlert.valueMgDl} mg/dL){' '}
               {activeAlert.valueMgDl < lowLimit ? 'abaixo' : 'acima'} do seu limite configurado ({lowLimit}–{highLimit} mg/dL).
@@ -153,36 +153,36 @@ export function DiabetesView({
 
       {/* KPI Strip */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <div className="bg-[#13171D] rounded-2xl p-4 border border-white/5">
-          <p className="text-xs text-[#8E99A8]">Última medição</p>
+        <div className="bg-surface rounded-2xl p-4 border border-line">
+          <p className="text-xs text-ink-muted">Última medição</p>
           <p className="text-2xl font-extrabold font-mono tabular-nums mt-1">
             {lastLog ? `${lastLog.valueMgDl} mg/dL` : '--'}
           </p>
-          {lastLog && <p className="text-[11px] text-[#7D8794]">{GLUCOSE_CONTEXT_LABELS[lastLog.context]} · {lastLog.time}</p>}
+          {lastLog && <p className="text-[11px] text-ink-faint">{GLUCOSE_CONTEXT_LABELS[lastLog.context]} · {lastLog.time}</p>}
         </div>
-        <div className="bg-[#13171D] rounded-2xl p-4 border border-white/5">
-          <p className="text-xs text-[#8E99A8]">Episódios de hipoglicemia (&lt;{lowLimit})</p>
-          <p className="text-2xl font-extrabold font-mono tabular-nums text-[#FF8F5E] mt-1">{hypoCount}</p>
+        <div className="bg-surface rounded-2xl p-4 border border-line">
+          <p className="text-xs text-ink-muted">Episódios de hipoglicemia (&lt;{lowLimit})</p>
+          <p className="text-2xl font-extrabold font-mono tabular-nums text-accent-2 mt-1">{hypoCount}</p>
         </div>
-        <div className="bg-[#13171D] rounded-2xl p-4 border border-white/5">
-          <p className="text-xs text-[#8E99A8]">Episódios de hiperglicemia (&gt;{highLimit})</p>
+        <div className="bg-surface rounded-2xl p-4 border border-line">
+          <p className="text-xs text-ink-muted">Episódios de hiperglicemia (&gt;{highLimit})</p>
           <p className="text-2xl font-extrabold font-mono tabular-nums text-[#FF8A8A] mt-1">{hyperCount}</p>
         </div>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
         <div className="lg:col-span-7 space-y-5">
-          <div className="bg-[#13171D] rounded-3xl p-5 border border-white/5 space-y-4">
+          <div className="bg-surface rounded-3xl p-5 border border-line space-y-4">
             <div className="flex items-center justify-between gap-2 flex-wrap">
               <div>
                 <h2 className="text-base font-bold">Curva glicêmica (mg/dL)</h2>
-                <p className="text-xs text-[#8E99A8]">Linhas tracejadas indicam seus limites de alerta configurados.</p>
+                <p className="text-xs text-ink-muted">Linhas tracejadas indicam seus limites de alerta configurados.</p>
               </div>
               <button
                 type="button"
                 onClick={handleInsights}
                 disabled={loadingInsights || glucoseLogs.length === 0}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#1A1F27] border border-[#FF8F5E]/30 text-[#FF8F5E] text-xs font-semibold hover:bg-[#232A35] transition disabled:opacity-50"
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-elevated border border-accent-2/30 text-accent-2 text-xs font-semibold hover:bg-elevated-hover transition disabled:opacity-50"
               >
                 {loadingInsights ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Sparkles className="w-3.5 h-3.5" />}
                 Resumo para consulta
@@ -191,30 +191,30 @@ export function DiabetesView({
             <AreaLineChart
               data={chartData}
               unit="mg/dL"
-              color="#FF8F5E"
+              color="var(--ms-accent-2)"
               height={190}
               lowThreshold={lowLimit}
               highThreshold={highLimit}
             />
             {insightsError && <p className="text-xs text-[#FF8A8A]">{insightsError}</p>}
             {insights && (
-              <div className="p-4 rounded-2xl bg-[#1A1F27] border border-white/5 text-xs sm:text-sm text-[#DCE2EA] whitespace-pre-wrap leading-relaxed">
+              <div className="p-4 rounded-2xl bg-elevated border border-line text-xs sm:text-sm text-ink-body whitespace-pre-wrap leading-relaxed">
                 {insights}
               </div>
             )}
           </div>
 
           {/* History List */}
-          <div className="bg-[#13171D] rounded-3xl p-5 border border-white/5 space-y-3">
+          <div className="bg-surface rounded-3xl p-5 border border-line space-y-3">
             <h3 className="text-base font-bold">Diário de medições</h3>
             {glucoseLogs.length === 0 ? (
-              <p className="text-sm text-[#7D8794] text-center py-6">Nenhuma medição registrada ainda.</p>
+              <p className="text-sm text-ink-faint text-center py-6">Nenhuma medição registrada ainda.</p>
             ) : (
               <div className="space-y-2.5">
                 {glucoseLogs.map((g) => (
                   <div
                     key={g.id}
-                    className="bg-[#1A1F27] rounded-2xl p-3.5 border border-white/5 flex items-start justify-between gap-3"
+                    className="bg-elevated rounded-2xl p-3.5 border border-line flex items-start justify-between gap-3"
                   >
                     <div className="space-y-1 min-w-0">
                       <div className="flex items-center gap-2 flex-wrap">
@@ -222,10 +222,10 @@ export function DiabetesView({
                         <span
                           className={`text-xs font-medium inline-flex items-center gap-1 ${
                             g.episodeType === 'hypo'
-                              ? 'text-[#FF8F5E]'
+                              ? 'text-accent-2'
                               : g.episodeType === 'hyper'
                                 ? 'text-[#FF8A8A]'
-                                : 'text-[#C8F135]'
+                                : 'text-accent'
                           }`}
                         >
                           {g.episodeType === 'normal' ? (
@@ -240,12 +240,12 @@ export function DiabetesView({
                               : 'Dentro da faixa'}
                         </span>
                       </div>
-                      <p className="text-xs text-[#8E99A8]">
+                      <p className="text-xs text-ink-muted">
                         {g.date.slice(8, 10)}/{g.date.slice(5, 7)} às {g.time} · {GLUCOSE_CONTEXT_LABELS[g.context]}
                         {g.carbsG !== undefined ? ` · ${g.carbsG}g carboidratos` : ''}
                       </p>
                       {(g.insulinNote || g.exerciseNote || g.notes) && (
-                        <p className="text-xs text-[#CBD3DE]">
+                        <p className="text-xs text-ink-soft">
                           {[g.insulinNote && `Insulina anotada: ${g.insulinNote}`, g.exerciseNote && `Exercício: ${g.exerciseNote}`, g.notes]
                             .filter(Boolean)
                             .join(' · ')}
@@ -255,7 +255,7 @@ export function DiabetesView({
                     <button
                       type="button"
                       onClick={() => onDeleteGlucoseLog(g.id)}
-                      className="p-1.5 text-[#7D8794] hover:text-[#FF5C5C] shrink-0"
+                      className="p-1.5 text-ink-faint hover:text-[#FF5C5C] shrink-0"
                       aria-label="Excluir medição"
                     >
                       <Trash2 className="w-4 h-4" />
@@ -269,19 +269,19 @@ export function DiabetesView({
 
         {/* Right Column: Manual Form & Alert Thresholds */}
         <div className="lg:col-span-5 space-y-5">
-          <form onSubmit={handleSave} className="bg-[#13171D] rounded-3xl p-5 border border-white/5 space-y-3.5">
+          <form onSubmit={handleSave} className="bg-surface rounded-3xl p-5 border border-line space-y-3.5">
             <h3 className="text-base font-bold">Registrar glicemia</h3>
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1">
-                <label className="text-xs text-[#9AA4B2]">Data</label>
+                <label className="text-xs text-ink-muted">Data</label>
                 <input className={inputCls} type="date" value={date} onChange={(e) => setDate(e.target.value)} />
               </div>
               <div className="space-y-1">
-                <label className="text-xs text-[#9AA4B2]">Horário</label>
+                <label className="text-xs text-ink-muted">Horário</label>
                 <input className={inputCls} type="time" value={time} onChange={(e) => setTime(e.target.value)} />
               </div>
               <div className="space-y-1">
-                <label className="text-xs text-[#9AA4B2]">Glicemia (mg/dL)</label>
+                <label className="text-xs text-ink-muted">Glicemia (mg/dL)</label>
                 <input
                   className={`${inputCls} font-mono tabular-nums`}
                   type="number"
@@ -293,7 +293,7 @@ export function DiabetesView({
                 />
               </div>
               <div className="space-y-1">
-                <label className="text-xs text-[#9AA4B2]">Contexto</label>
+                <label className="text-xs text-ink-muted">Contexto</label>
                 <select className={inputCls} value={context} onChange={(e) => setContext(e.target.value as GlucoseContext)}>
                   {(Object.keys(GLUCOSE_CONTEXT_LABELS) as GlucoseContext[]).map((ctx) => (
                     <option key={ctx} value={ctx}>
@@ -304,37 +304,37 @@ export function DiabetesView({
               </div>
             </div>
             <div className="space-y-1">
-              <label className="text-xs text-[#9AA4B2]">Carboidratos da refeição (g, opcional)</label>
+              <label className="text-xs text-ink-muted">Carboidratos da refeição (g, opcional)</label>
               <input className={`${inputCls} font-mono`} type="number" min={0} max={500} value={carbsG} onChange={(e) => setCarbsG(e.target.value)} placeholder="45" />
             </div>
             <div className="space-y-1">
-              <label className="text-xs text-[#9AA4B2]">Exercício relacionado (opcional)</label>
+              <label className="text-xs text-ink-muted">Exercício relacionado (opcional)</label>
               <input className={inputCls} value={exerciseNote} onChange={(e) => setExerciseNote(e.target.value)} placeholder="Ex: Musculação 50 min" maxLength={200} />
             </div>
             <div className="space-y-1">
-              <label className="text-xs text-[#9AA4B2]">Registro pessoal de insulina aplicada (apenas anotação)</label>
+              <label className="text-xs text-ink-muted">Registro pessoal de insulina aplicada (apenas anotação)</label>
               <input className={inputCls} value={insulinNote} onChange={(e) => setInsulinNote(e.target.value)} placeholder="Apenas registro do que você aplicou" maxLength={200} />
             </div>
             <div className="space-y-1">
-              <label className="text-xs text-[#9AA4B2]">Observações para consulta</label>
+              <label className="text-xs text-ink-muted">Observações para consulta</label>
               <input className={inputCls} value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Sintomas, sono, estresse..." maxLength={400} />
             </div>
             <button
               type="submit"
               disabled={saving}
-              className="w-full h-11 rounded-2xl bg-[#FF8F5E] text-[#090C10] font-bold text-sm flex items-center justify-center gap-2 hover:brightness-105 transition disabled:opacity-60"
+              className="w-full h-11 rounded-2xl bg-accent-2 text-accent-ink font-bold text-sm flex items-center justify-center gap-2 hover:brightness-105 transition disabled:opacity-60"
             >
               {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Plus className="w-4 h-4" />}
               Salvar medição
             </button>
           </form>
 
-          <div className="bg-[#13171D] rounded-3xl p-5 border border-white/5 space-y-3">
+          <div className="bg-surface rounded-3xl p-5 border border-line space-y-3">
             <h3 className="text-sm font-bold">Limites de alerta personalizados</h3>
-            <p className="text-xs text-[#8E99A8]">Configure conforme orientação da sua equipe médica.</p>
+            <p className="text-xs text-ink-muted">Configure conforme orientação da sua equipe médica.</p>
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1">
-                <label className="text-xs text-[#9AA4B2]">Alerta baixa (mg/dL)</label>
+                <label className="text-xs text-ink-muted">Alerta baixa (mg/dL)</label>
                 <input
                   type="number"
                   min={40}
@@ -345,7 +345,7 @@ export function DiabetesView({
                 />
               </div>
               <div className="space-y-1">
-                <label className="text-xs text-[#9AA4B2]">Alerta alta (mg/dL)</label>
+                <label className="text-xs text-ink-muted">Alerta alta (mg/dL)</label>
                 <input
                   type="number"
                   min={130}
@@ -360,7 +360,7 @@ export function DiabetesView({
               type="button"
               onClick={handleSaveLimits}
               disabled={savingLimits}
-              className="w-full py-2.5 rounded-xl bg-[#1A1F27] border border-white/10 text-xs font-semibold hover:border-[#FF8F5E] transition"
+              className="w-full py-2.5 rounded-xl bg-elevated border border-line text-xs font-semibold hover:border-accent-2 transition"
             >
               {savingLimits ? 'Salvando...' : 'Atualizar limites'}
             </button>

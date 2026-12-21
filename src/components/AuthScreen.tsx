@@ -139,7 +139,7 @@ export function AuthScreen({ onContinueOffline }: AuthScreenProps) {
   };
 
   return (
-    <div className="min-h-screen bg-[#090C10] text-[#F4F6F9] flex flex-col lg:flex-row">
+    <div className="min-h-screen bg-canvas text-ink flex flex-col lg:flex-row">
       {/* Visual Hero Side */}
       <div className="relative lg:w-1/2 min-h-[34vh] lg:min-h-screen overflow-hidden flex flex-col justify-end p-6 sm:p-10 lg:p-14 pt-safe">
         <img
@@ -161,21 +161,21 @@ export function AuthScreen({ onContinueOffline }: AuthScreenProps) {
               <span className="text-[#FF9E1F]">shape</span>
             </span>
           </div>
-          <h1 className="text-3xl sm:text-5xl font-extrabold tracking-tight leading-[1.08] [text-wrap:balance]">
-            Treine <span className="text-[#C8F135]">offline</span>. Evolua com IA quando estiver online.
+          <h1 className="text-3xl sm:text-5xl font-extrabold tracking-tight leading-[1.08] [text-wrap:balance] text-white">
+            Treine <span className="text-[#C8F135] dark:text-accent">offline</span>. Evolua com IA quando estiver online.
           </h1>
-          <p className="text-sm sm:text-base text-[#CBD3DE] max-w-md leading-relaxed">
+          <p className="text-sm sm:text-base text-[#D5DCE6] max-w-md leading-relaxed">
             Consulte seus treinos e registre séries sem internet na academia, e converse com a IA assim que reconectar.
           </p>
         </div>
       </div>
 
       {/* Sign In & Feature Highlights */}
-      <div className="lg:w-1/2 flex items-center justify-center px-6 pt-safe-screen pb-safe-screen sm:p-10 lg:p-14 bg-[#090C10]">
+      <div className="lg:w-1/2 flex items-center justify-center px-6 pt-safe-screen pb-safe-screen sm:p-10 lg:p-14 bg-canvas">
         <div className="w-full max-w-md space-y-6">
           <div className="space-y-1.5">
             <h2 className="text-2xl font-bold tracking-tight">Acesse sua conta</h2>
-            <p className="text-sm text-[#9AA4B2]">
+            <p className="text-sm text-ink-muted">
               {nativeApp && nativePluginReady
                 ? 'Login Google nativo disponível neste APK para sincronizar seus treinos e usar a IA.'
                 : nativeApp
@@ -185,25 +185,25 @@ export function AuthScreen({ onContinueOffline }: AuthScreenProps) {
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div className="bg-[#13171D] rounded-2xl p-4 space-y-1.5 border border-white/5">
-              <WifiOff className="w-5 h-5 text-[#C8F135]" />
+            <div className="bg-surface rounded-2xl p-4 space-y-1.5 border border-line">
+              <WifiOff className="w-5 h-5 text-accent" />
               <p className="text-sm font-semibold">Treino offline</p>
-              <p className="text-xs text-[#8E99A8]">Veja fichas e salve séries sem internet.</p>
+              <p className="text-xs text-ink-muted">Veja fichas e salve séries sem internet.</p>
             </div>
-            <div className="bg-[#13171D] rounded-2xl p-4 space-y-1.5 border border-white/5">
-              <Activity className="w-5 h-5 text-[#FF8F5E]" />
+            <div className="bg-surface rounded-2xl p-4 space-y-1.5 border border-line">
+              <Activity className="w-5 h-5 text-accent-2" />
               <p className="text-sm font-semibold">Progressão real</p>
-              <p className="text-xs text-[#8E99A8]">Séries, RPE, falha e gráficos de carga.</p>
+              <p className="text-xs text-ink-muted">Séries, RPE, falha e gráficos de carga.</p>
             </div>
-            <div className="bg-[#13171D] rounded-2xl p-4 space-y-1.5 border border-white/5">
-              <MessageSquare className="w-5 h-5 text-[#C8F135]" />
+            <div className="bg-surface rounded-2xl p-4 space-y-1.5 border border-line">
+              <MessageSquare className="w-5 h-5 text-accent" />
               <p className="text-sm font-semibold">IA quando online</p>
-              <p className="text-xs text-[#8E99A8]">Avalia como estão suas séries e macros.</p>
+              <p className="text-xs text-ink-muted">Avalia como estão suas séries e macros.</p>
             </div>
-            <div className="bg-[#13171D] rounded-2xl p-4 space-y-1.5 border border-white/5">
-              <Utensils className="w-5 h-5 text-[#FF8F5E]" />
+            <div className="bg-surface rounded-2xl p-4 space-y-1.5 border border-line">
+              <Utensils className="w-5 h-5 text-accent-2" />
               <p className="text-sm font-semibold">Nutrição & Diabetes</p>
-              <p className="text-xs text-[#8E99A8]">Diário alimentar e acompanhamento seguro.</p>
+              <p className="text-xs text-ink-muted">Diário alimentar e acompanhamento seguro.</p>
             </div>
           </div>
 
@@ -219,7 +219,7 @@ export function AuthScreen({ onContinueOffline }: AuthScreenProps) {
                 <button
                   type="button"
                   onClick={onContinueOffline}
-                  className="w-full h-12 rounded-2xl bg-[#C8F135] text-[#090C10] font-bold text-sm flex items-center justify-center gap-2.5 hover:brightness-105 active:scale-[0.99] transition"
+                  className="w-full h-12 rounded-2xl bg-accent text-accent-ink font-bold text-sm flex items-center justify-center gap-2.5 hover:brightness-105 active:scale-[0.99] transition"
                 >
                   <Smartphone className="w-4 h-4" />
                   Usar app offline neste aparelho
@@ -229,7 +229,7 @@ export function AuthScreen({ onContinueOffline }: AuthScreenProps) {
                   type="button"
                   onClick={handleGoogleSignIn}
                   disabled={loading}
-                  className="w-full h-11 rounded-2xl bg-[#1A1F27] border border-white/10 text-[#CBD3DE] font-semibold text-xs flex items-center justify-center gap-2 hover:bg-[#232A35] transition disabled:opacity-60"
+                  className="w-full h-11 rounded-2xl bg-elevated border border-line text-ink-soft font-semibold text-xs flex items-center justify-center gap-2 hover:bg-elevated-hover transition disabled:opacity-60"
                 >
                   {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : null}
                   Entrar com Google (requer google-services.json)
@@ -241,7 +241,7 @@ export function AuthScreen({ onContinueOffline }: AuthScreenProps) {
                   type="button"
                   onClick={handleGoogleSignIn}
                   disabled={loading}
-                  className="w-full h-12 rounded-2xl bg-[#C8F135] text-[#090C10] font-bold text-sm flex items-center justify-center gap-2.5 hover:brightness-105 active:scale-[0.99] transition disabled:opacity-60"
+                  className="w-full h-12 rounded-2xl bg-accent text-accent-ink font-bold text-sm flex items-center justify-center gap-2.5 hover:brightness-105 active:scale-[0.99] transition disabled:opacity-60"
                 >
                   {loading ? (
                     <>
@@ -261,7 +261,7 @@ export function AuthScreen({ onContinueOffline }: AuthScreenProps) {
                     type="button"
                     onClick={handleRedirectSignIn}
                     disabled={loading}
-                    className="w-full h-11 rounded-2xl bg-[#1A1F27] border border-[#C8F135]/35 text-[#C8F135] font-semibold text-xs hover:bg-[#232A35] transition"
+                    className="w-full h-11 rounded-2xl bg-elevated border border-accent/35 text-accent font-semibold text-xs hover:bg-elevated-hover transition"
                   >
                     Entrar por redirecionamento (sem popup)
                   </button>
@@ -270,9 +270,9 @@ export function AuthScreen({ onContinueOffline }: AuthScreenProps) {
                 <button
                   type="button"
                   onClick={onContinueOffline}
-                  className="w-full h-11 rounded-2xl bg-[#1A1F27] border border-white/10 text-[#E5E9F0] font-semibold text-xs flex items-center justify-center gap-2 hover:bg-[#232A35] transition"
+                  className="w-full h-11 rounded-2xl bg-elevated border border-line text-ink-body font-semibold text-xs flex items-center justify-center gap-2 hover:bg-elevated-hover transition"
                 >
-                  <WifiOff className="w-4 h-4 text-[#C8F135]" />
+                  <WifiOff className="w-4 h-4 text-accent" />
                   Continuar offline neste aparelho
                 </button>
 
@@ -281,8 +281,8 @@ export function AuthScreen({ onContinueOffline }: AuthScreenProps) {
             )}
           </div>
 
-          <p className="text-xs text-[#7D8794] leading-relaxed flex items-start gap-2 pb-4">
-            <ShieldCheck className="w-4 h-4 text-[#C8F135] shrink-0 mt-0.5" />
+          <p className="text-xs text-ink-faint leading-relaxed flex items-start gap-2 pb-4">
+            <ShieldCheck className="w-4 h-4 text-accent shrink-0 mt-0.5" />
             <span>
               Em conformidade com a LGPD, você controla seu consentimento para dados de saúde e pode exportar ou excluir tudo no perfil.
             </span>

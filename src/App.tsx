@@ -9,6 +9,7 @@ import {
   Droplets,
   User as UserIcon,
   Loader2,
+  Palette,
 } from 'lucide-react';
 import { auth, testConnection } from './lib/firebase';
 import {
@@ -83,6 +84,8 @@ import { DiabetesView } from './components/DiabetesView';
 import { ProfileView } from './components/ProfileView';
 import { PWAInstallButton } from './components/PWAInstallButton';
 import { OfflineBanner } from './components/OfflineBanner';
+import { ThemeModal } from './components/ThemePicker';
+import { applyAppTheme, getSavedThemeId, type AppThemeId } from './lib/themes';
 import { isCapacitorNative, signOutNativeGoogle } from './lib/platform';
 
 const LOCAL_UID = 'local_offline_user';
@@ -185,6 +188,17 @@ function FittrackApp() {
 
   const [activeTab, setActiveTab] = useState<AppTab>('home');
   const [seeding, setSeeding] = useState(false);
+  const [themeId, setThemeId] = useState<AppThemeId>(() => getSavedThemeId());
+  const [themeModalOpen, setThemeModalOpen] = useState(false);
+
+  useEffect(() => {
+    applyAppTheme(themeId);
+  }, [themeId]);
+
+  const handleSelectTheme = useCallback((next: AppThemeId) => {
+    setThemeId(next);
+    applyAppTheme(next);
+  }, []);
 
   const activeUid = user?.uid || offlineUid;
   const isLocalOnlyMode = !user && activeUid === LOCAL_UID;
@@ -403,14 +417,14 @@ function FittrackApp() {
 
   if (!authReady && !profile) {
     return (
-      <div className="min-h-screen bg-[#090C10] text-[#F4F6F9] flex flex-col items-center justify-center gap-3">
+      <div className="min-h-screen bg-canvas text-ink flex flex-col items-center justify-center gap-3">
         <img
           src="/meushape-icon.png"
           alt="meushape"
           className="w-16 h-16 rounded-2xl object-contain"
         />
-        <div className="flex items-center gap-2 text-sm text-[#9AA4B2]">
-          <Loader2 className="w-4 h-4 animate-spin text-[#C8F135]" />
+        <div className="flex items-center gap-2 text-sm text-ink-muted">
+          <Loader2 className="w-4 h-4 animate-spin text-accent" />
           Carregando meushape...
         </div>
       </div>
@@ -419,14 +433,14 @@ function FittrackApp() {
 
   if (user && loadingData && !profile) {
     return (
-      <div className="min-h-screen bg-[#090C10] text-[#F4F6F9] flex flex-col items-center justify-center gap-3">
+      <div className="min-h-screen bg-canvas text-ink flex flex-col items-center justify-center gap-3">
         <img
           src="/meushape-icon.png"
           alt="meushape"
           className="w-16 h-16 rounded-2xl object-contain"
         />
-        <div className="flex items-center gap-2 text-sm text-[#9AA4B2]">
-          <Loader2 className="w-4 h-4 animate-spin text-[#C8F135]" />
+        <div className="flex items-center gap-2 text-sm text-ink-muted">
+          <Loader2 className="w-4 h-4 animate-spin text-accent" />
           Carregando seus treinos...
         </div>
       </div>
@@ -439,22 +453,22 @@ function FittrackApp() {
 
   if (loadError && user) {
     return (
-      <div className="min-h-screen bg-[#090C10] text-[#F4F6F9] flex items-center justify-center p-6">
-        <div className="max-w-md w-full bg-[#13171D] rounded-3xl p-6 border border-white/10 text-center space-y-4">
+      <div className="min-h-screen bg-canvas text-ink flex items-center justify-center p-6">
+        <div className="max-w-md w-full bg-surface rounded-3xl p-6 border border-line-strong text-center space-y-4">
           <h2 className="text-lg font-bold">Não foi possível conectar aos seus dados</h2>
-          <p className="text-xs text-[#9AA4B2] break-words">{loadError.slice(0, 220)}</p>
+          <p className="text-xs text-ink-muted break-words">{loadError.slice(0, 220)}</p>
           <div className="flex flex-col gap-2">
             <button
               type="button"
               onClick={() => void loadAllData(user.uid)}
-              className="px-5 py-2.5 rounded-xl bg-[#C8F135] text-[#090C10] text-xs font-bold"
+              className="px-5 py-2.5 rounded-xl bg-accent text-accent-ink text-xs font-bold"
             >
               Tentar novamente
             </button>
             <button
               type="button"
               onClick={handleContinueOffline}
-              className="px-5 py-2.5 rounded-xl bg-[#1A1F27] text-[#CBD3DE] text-xs font-semibold border border-white/10"
+              className="px-5 py-2.5 rounded-xl bg-elevated text-ink-soft text-xs font-semibold border border-line"
             >
               Usar offline neste aparelho
             </button>
@@ -764,12 +778,12 @@ function FittrackApp() {
 
   return (
     <div
-      className={`bg-[#090C10] text-[#F4F6F9] flex flex-col lg:flex-row ${
+      className={`bg-canvas text-ink flex flex-col lg:flex-row ${
         isCoachTab ? 'h-[100dvh] overflow-hidden' : 'min-h-screen'
       }`}
     >
       {/* Desktop Left Sidebar */}
-      <aside className="hidden lg:flex lg:flex-col lg:w-64 lg:shrink-0 bg-[#0D1116] border-r border-white/5 p-5 justify-between sticky top-0 h-screen">
+      <aside className="hidden lg:flex lg:flex-col lg:w-64 lg:shrink-0 bg-bar border-r border-line p-5 justify-between sticky top-0 h-screen">
         <div className="space-y-7">
           <button
             type="button"
@@ -782,7 +796,7 @@ function FittrackApp() {
               className="w-9 h-9 rounded-xl object-contain shrink-0"
             />
             <span className="font-display font-extrabold text-lg tracking-tight whitespace-nowrap">
-              <span className="text-white">meu</span>
+              <span className="text-ink">meu</span>
               <span className="text-[#FF9E1F]">shape</span>
             </span>
           </button>
@@ -799,9 +813,9 @@ function FittrackApp() {
                   className={`w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-semibold transition whitespace-nowrap ${
                     isActive
                       ? item.id === 'diabetes' || item.id === 'nutrition'
-                        ? 'bg-[#FF8F5E]/15 text-[#FF8F5E]'
-                        : 'bg-[#C8F135]/15 text-[#C8F135]'
-                      : 'text-[#8E99A8] hover:text-[#F4F6F9] hover:bg-white/[0.04]'
+                        ? 'bg-accent-2/15 text-accent-2'
+                        : 'bg-accent/15 text-accent'
+                      : 'text-ink-muted hover:text-ink hover:bg-elevated'
                   }`}
                 >
                   <Icon className="w-4 h-4 shrink-0" />
@@ -814,30 +828,41 @@ function FittrackApp() {
           {!nativeApp && <PWAInstallButton fullWidth />}
         </div>
 
-        <button
-          type="button"
-          onClick={() => setActiveTab('profile')}
-          className="flex items-center gap-3 p-2.5 rounded-2xl bg-[#13171D] hover:bg-[#1A1F27] border border-white/5 text-left transition"
-        >
-          <img
-            src={IMAGES.avatar}
-            alt={profile.name}
-            referrerPolicy="no-referrer"
-            className="w-10 h-10 rounded-xl object-cover shrink-0"
-          />
-          <div className="min-w-0">
-            <p className="text-xs font-bold truncate">{profile.name}</p>
-            <p className="text-[11px] text-[#8E99A8] truncate">
-              {isLocalOnlyMode ? 'Salvo no aparelho' : isOnline ? 'Online' : 'Offline'}
-            </p>
-          </div>
-        </button>
+        <div className="space-y-2.5">
+          <button
+            type="button"
+            onClick={() => setThemeModalOpen(true)}
+            className="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-semibold text-ink-soft bg-elevated/70 hover:bg-elevated border border-line transition whitespace-nowrap"
+          >
+            <Palette className="w-4 h-4 text-accent shrink-0" />
+            <span>Temas e cores</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setActiveTab('profile')}
+            className="w-full flex items-center gap-3 p-2.5 rounded-2xl bg-surface hover:bg-elevated border border-line text-left transition"
+          >
+            <img
+              src={IMAGES.avatar}
+              alt={profile.name}
+              referrerPolicy="no-referrer"
+              className="w-10 h-10 rounded-xl object-cover shrink-0"
+            />
+            <div className="min-w-0">
+              <p className="text-xs font-bold text-ink truncate">{profile.name}</p>
+              <p className="text-[11px] text-ink-muted truncate">
+                {isLocalOnlyMode ? 'Salvo no aparelho' : isOnline ? 'Online' : 'Offline'}
+              </p>
+            </div>
+          </button>
+        </div>
       </aside>
 
       {/* Main Content Area */}
       <div className={`flex-1 flex flex-col min-w-0 ${isCoachTab ? 'min-h-0 overflow-hidden' : ''}`}>
         {/* Compact Mobile Top Bar with safe-area padding */}
-        <header className="lg:hidden sticky top-0 z-30 min-h-14 pt-safe pb-2 px-4 bg-[#090C10]/90 backdrop-blur-md border-b border-white/5 flex items-center justify-between gap-2">
+        <header className="lg:hidden sticky top-0 z-30 min-h-14 pt-safe pb-2 px-4 bg-canvas/90 backdrop-blur-md border-b border-line flex items-center justify-between gap-2">
           <button
             type="button"
             onClick={() => setActiveTab('home')}
@@ -849,21 +874,29 @@ function FittrackApp() {
               className="w-8 h-8 rounded-lg object-contain shrink-0"
             />
             <span className="font-display font-extrabold text-sm tracking-tight">
-              <span className="text-white">meu</span>
+              <span className="text-ink">meu</span>
               <span className="text-[#FF9E1F]">shape</span>
             </span>
           </button>
 
           <div className="flex items-center gap-2 shrink-0">
             {!nativeApp && <PWAInstallButton compact />}
+            <button
+              type="button"
+              onClick={() => setThemeModalOpen(true)}
+              className="w-9 h-9 rounded-xl bg-surface border border-line flex items-center justify-center text-accent shrink-0"
+              aria-label="Mudar tema do app"
+            >
+              <Palette className="w-4 h-4" />
+            </button>
             {profile.diabetesEnabled && (
               <button
                 type="button"
                 onClick={() => setActiveTab('diabetes')}
-                className={`min-h-[34px] px-2.5 rounded-xl flex items-center gap-1 text-xs font-semibold transition ${
+                className={`min-h-[36px] px-2.5 rounded-xl flex items-center gap-1 text-xs font-semibold transition ${
                   activeTab === 'diabetes'
-                    ? 'bg-[#FF8F5E] text-[#090C10]'
-                    : 'bg-[#13171D] text-[#FF8F5E] border border-white/10'
+                    ? 'bg-accent-2 text-accent-2-ink'
+                    : 'bg-surface text-accent-2 border border-line'
                 }`}
                 aria-label="Abrir Modo Diabetes"
               >
@@ -873,7 +906,7 @@ function FittrackApp() {
             <button
               type="button"
               onClick={() => setActiveTab('profile')}
-              className="w-9 h-9 rounded-xl overflow-hidden border border-white/15 shrink-0"
+              className="w-9 h-9 rounded-xl overflow-hidden border border-line-strong shrink-0"
               aria-label="Abrir perfil"
             >
               <img
@@ -1106,6 +1139,8 @@ function FittrackApp() {
           {activeTab === 'profile' && (
             <ProfileView
               profile={profile}
+              activeTheme={themeId}
+              onSelectTheme={handleSelectTheme}
               allData={{ workouts, sets, plans, meals, waterLogs, bodyLogs, glucoseLogs, chatMessages, memories }}
               onUpdateProfile={async (patch) => {
                 setProfile((prev) => (prev ? { ...prev, ...patch } : prev));
@@ -1146,7 +1181,7 @@ function FittrackApp() {
       </div>
 
       {/* Mobile Bottom 5-Tab Navigation Bar with Android safe-area padding */}
-      <nav className="lg:hidden fixed bottom-0 left-0 right-0 z-40 bg-[#0D1116]/95 backdrop-blur-md border-t border-white/10 pb-safe">
+      <nav className="lg:hidden fixed bottom-0 left-0 right-0 z-40 bg-bar/95 backdrop-blur-md border-t border-line-strong pb-safe">
         <div className="grid grid-cols-5 h-16 items-center">
           {navItems.map((item) => {
             const Icon = item.icon;
@@ -1159,9 +1194,9 @@ function FittrackApp() {
                 className={`min-h-[48px] flex flex-col items-center justify-center gap-1 transition ${
                   isActive
                     ? item.id === 'nutrition'
-                      ? 'text-[#FF8F5E]'
-                      : 'text-[#C8F135]'
-                    : 'text-[#7D8794]'
+                      ? 'text-accent-2'
+                      : 'text-accent'
+                    : 'text-ink-faint'
                 }`}
               >
                 <Icon className="w-5 h-5" />
@@ -1173,6 +1208,13 @@ function FittrackApp() {
           })}
         </div>
       </nav>
+
+      <ThemeModal
+        open={themeModalOpen}
+        activeTheme={themeId}
+        onSelectTheme={handleSelectTheme}
+        onClose={() => setThemeModalOpen(false)}
+      />
     </div>
   );
 }

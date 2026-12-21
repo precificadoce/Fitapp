@@ -54,7 +54,7 @@ function renderInlineBold(text: string): React.ReactNode[] {
   return parts.map((part, idx) => {
     if (part.startsWith('**') && part.endsWith('**') && part.length > 4) {
       return (
-        <strong key={idx} className="font-semibold text-white">
+        <strong key={idx} className="font-semibold text-ink">
           {part.slice(2, -2)}
         </strong>
       );
@@ -88,7 +88,7 @@ function FormattedCoachMessage({ content }: { content: string }) {
   const blocks = normalized.split(/\n{2,}/).filter((b) => b.trim().length > 0);
 
   return (
-    <div className="space-y-3.5 text-[15px] sm:text-base leading-[1.7] text-[#E8EDF4]">
+    <div className="space-y-5 text-[18px] sm:text-[19px] leading-[1.68] font-normal text-ink-body tracking-[0.005em]">
       {blocks.map((block, bIdx) => {
         const lines = block
           .split('\n')
@@ -100,8 +100,8 @@ function FormattedCoachMessage({ content }: { content: string }) {
           const numMatch = line.match(/^(\d{1,2})[.)]\s+([\s\S]+)$/);
           if (numMatch) {
             return (
-              <div key={bIdx} className="flex items-start gap-2.5">
-                <span className="mt-0.5 min-w-[1.5rem] h-6 px-1.5 rounded-lg bg-[#C8F135]/15 text-[#C8F135] text-xs font-bold font-mono flex items-center justify-center shrink-0">
+              <div key={bIdx} className="flex items-start gap-3">
+                <span className="mt-1 min-w-[1.75rem] h-7 px-1.5 rounded-lg bg-accent/15 text-accent text-sm font-bold font-mono flex items-center justify-center shrink-0">
                   {numMatch[1]}
                 </span>
                 <p className="flex-1 min-w-0">{renderInlineBold(numMatch[2])}</p>
@@ -112,8 +112,8 @@ function FormattedCoachMessage({ content }: { content: string }) {
           const bulletMatch = line.match(/^[-*•]\s+([\s\S]+)$/);
           if (bulletMatch) {
             return (
-              <div key={bIdx} className="flex items-start gap-2.5">
-                <span className="w-2 h-2 rounded-full bg-[#C8F135] mt-2.5 shrink-0" />
+              <div key={bIdx} className="flex items-start gap-3">
+                <span className="w-2 h-2 rounded-full bg-accent mt-3 shrink-0" />
                 <p className="flex-1 min-w-0">{renderInlineBold(bulletMatch[1])}</p>
               </div>
             );
@@ -122,7 +122,7 @@ function FormattedCoachMessage({ content }: { content: string }) {
           const headingMatch = line.match(/^#{1,3}\s+([\s\S]+)$/);
           if (headingMatch) {
             return (
-              <p key={bIdx} className="font-bold text-white text-[15.5px] sm:text-lg pt-1">
+              <p key={bIdx} className="font-bold text-ink text-[21px] sm:text-[23px] leading-[1.35] tracking-tight pt-1.5">
                 {renderInlineBold(headingMatch[1])}
               </p>
             );
@@ -132,7 +132,7 @@ function FormattedCoachMessage({ content }: { content: string }) {
             line.endsWith(':') && line.length <= 68 && !line.includes('. ');
           if (isShortHeading) {
             return (
-              <p key={bIdx} className="font-bold text-white pt-1">
+              <p key={bIdx} className="font-bold text-ink text-[19.5px] sm:text-[21px] leading-[1.4] pt-1">
                 {renderInlineBold(line)}
               </p>
             );
@@ -142,13 +142,13 @@ function FormattedCoachMessage({ content }: { content: string }) {
         }
 
         return (
-          <div key={bIdx} className="space-y-2.5">
+          <div key={bIdx} className="space-y-3.5">
             {lines.map((line, lIdx) => {
               const numMatch = line.match(/^(\d{1,2})[.)]\s+([\s\S]+)$/);
               if (numMatch) {
                 return (
-                  <div key={lIdx} className="flex items-start gap-2.5">
-                    <span className="mt-0.5 min-w-[1.5rem] h-6 px-1.5 rounded-lg bg-[#C8F135]/15 text-[#C8F135] text-xs font-bold font-mono flex items-center justify-center shrink-0">
+                  <div key={lIdx} className="flex items-start gap-3">
+                    <span className="mt-1 min-w-[1.75rem] h-7 px-1.5 rounded-lg bg-accent/15 text-accent text-sm font-bold font-mono flex items-center justify-center shrink-0">
                       {numMatch[1]}
                     </span>
                     <p className="flex-1 min-w-0">{renderInlineBold(numMatch[2])}</p>
@@ -158,8 +158,8 @@ function FormattedCoachMessage({ content }: { content: string }) {
               const bulletMatch = line.match(/^[-*•]\s+([\s\S]+)$/);
               if (bulletMatch) {
                 return (
-                  <div key={lIdx} className="flex items-start gap-2.5">
-                    <span className="w-2 h-2 rounded-full bg-[#C8F135] mt-2.5 shrink-0" />
+                  <div key={lIdx} className="flex items-start gap-3">
+                    <span className="w-2 h-2 rounded-full bg-accent mt-3 shrink-0" />
                     <p className="flex-1 min-w-0">{renderInlineBold(bulletMatch[1])}</p>
                   </div>
                 );
@@ -168,7 +168,7 @@ function FormattedCoachMessage({ content }: { content: string }) {
                 line.endsWith(':') && line.length <= 68 && !line.includes('. ');
               if (isShortHeading) {
                 return (
-                  <p key={lIdx} className="font-bold text-white">
+                  <p key={lIdx} className="font-bold text-ink text-[19.5px] sm:text-[21px] leading-[1.4]">
                     {renderInlineBold(line)}
                   </p>
                 );
@@ -431,11 +431,11 @@ export function CoachView({
   return (
     <div className="flex-1 min-h-0 flex flex-col">
       {/* Focused Full-Screen Conversation Container */}
-      <div className="flex-1 min-h-0 bg-[#13171D] rounded-3xl border border-white/5 flex flex-col overflow-hidden">
-        <div className="px-4 py-3 border-b border-white/5 flex items-center justify-between gap-2 shrink-0">
+      <div className="flex-1 min-h-0 bg-surface rounded-3xl border border-line flex flex-col overflow-hidden">
+        <div className="px-4 py-3 border-b border-line flex items-center justify-between gap-2 shrink-0">
           <div className="min-w-0">
-            <h1 className="text-base sm:text-lg font-bold inline-flex items-center gap-1.5 leading-tight">
-              <Sparkles className="w-4 h-4 text-[#C8F135] shrink-0" />
+            <h1 className="text-base sm:text-lg font-bold text-ink inline-flex items-center gap-1.5 leading-tight">
+              <Sparkles className="w-4 h-4 text-accent shrink-0" />
               <span className="truncate">Coach IA</span>
             </h1>
           </div>
@@ -446,7 +446,7 @@ export function CoachView({
                 type="button"
                 onClick={() => handleSend('Analise minhas séries recentes e diga como está minha progressão e se devo ajustar carga ou descanso.')}
                 disabled={sending}
-                className="px-3 py-1.5 rounded-xl bg-[#C8F135]/15 border border-[#C8F135]/30 text-[#C8F135] text-xs font-semibold hover:bg-[#C8F135]/25 transition whitespace-nowrap disabled:opacity-50"
+                className="px-3 py-1.5 rounded-xl bg-accent/15 border border-accent/30 text-accent text-xs font-semibold hover:bg-accent/25 transition whitespace-nowrap disabled:opacity-50"
               >
                 Avaliar séries
               </button>
@@ -454,29 +454,29 @@ export function CoachView({
             <button
               type="button"
               onClick={() => setMemoryOpen(true)}
-              className="px-3 py-1.5 rounded-xl bg-[#1A1F27] border border-white/10 text-[#CBD3DE] text-xs font-semibold hover:text-white inline-flex items-center gap-1.5 transition whitespace-nowrap"
+              className="px-3 py-1.5 rounded-xl bg-elevated border border-line text-ink-soft text-xs font-semibold hover:text-ink inline-flex items-center gap-1.5 transition whitespace-nowrap"
               aria-label="Abrir memória da IA"
             >
-              <Brain className="w-3.5 h-3.5 text-[#C8F135]" />
+              <Brain className="w-3.5 h-3.5 text-accent" />
               <span>Memória</span>
               {memories.length > 0 && (
-                <span className="text-[11px] font-mono text-[#C8F135]">{memories.length}</span>
+                <span className="text-[11px] font-mono text-accent">{memories.length}</span>
               )}
             </button>
           </div>
         </div>
 
         {!isOnline && (
-          <div className="px-4 py-2.5 bg-[#FF8F5E]/15 border-b border-[#FF8F5E]/30 flex items-center gap-2 text-xs text-[#FFD2BE] shrink-0">
-            <WifiOff className="w-4 h-4 shrink-0 text-[#FF8F5E]" />
+          <div className="px-4 py-2.5 bg-accent-2/15 border-b border-accent-2/30 flex items-center gap-2 text-xs text-ink-body shrink-0">
+            <WifiOff className="w-4 h-4 shrink-0 text-accent-2" />
             <span>Offline: continue registrando suas séries em <strong>Treinos</strong>.</span>
           </div>
         )}
 
-        <div className="flex-1 min-h-0 overflow-y-auto px-3.5 sm:px-5 py-4 space-y-5">
+        <div className="flex-1 min-h-0 overflow-y-auto px-4 sm:px-6 py-5 space-y-6">
           {messages.length === 0 && (
             <div className="space-y-4 py-6">
-              <p className="text-sm sm:text-base text-[#CBD3DE] text-center max-w-md mx-auto leading-relaxed">
+              <p className="text-[17px] sm:text-lg text-ink-soft text-center max-w-md mx-auto leading-relaxed">
                 Converse naturalmente para avaliar suas séries, registrar treinos, refeições, água, peso ou glicemia.
               </p>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 max-w-xl mx-auto">
@@ -486,7 +486,7 @@ export function CoachView({
                     type="button"
                     disabled={!isOnline}
                     onClick={() => handleSend(prompt)}
-                    className="text-left text-sm text-[#CBD3DE] bg-[#1A1F27] hover:bg-[#232A35] border border-white/5 rounded-2xl p-3.5 leading-snug transition disabled:opacity-50"
+                    className="text-left text-[15.5px] sm:text-base text-ink-soft bg-elevated hover:bg-elevated-hover border border-line rounded-2xl p-4 leading-snug transition disabled:opacity-50"
                   >
                     "{prompt}"
                   </button>
@@ -501,50 +501,50 @@ export function CoachView({
               className={`flex flex-col ${m.role === 'user' ? 'items-end' : 'items-start'} gap-1.5`}
             >
               {m.role === 'user' ? (
-                <div className="max-w-[88%] sm:max-w-[78%] rounded-2xl rounded-br-md px-4 py-3 text-[15px] sm:text-base leading-relaxed whitespace-pre-wrap bg-[#C8F135] text-[#090C10] font-medium">
+                <div className="max-w-[90%] sm:max-w-[78%] rounded-2xl rounded-br-md px-4 py-3 text-[17.5px] sm:text-[18px] leading-[1.55] whitespace-pre-wrap bg-accent text-accent-ink font-medium">
                   {m.content}
                 </div>
               ) : (
-                <div className="w-full sm:max-w-[88%] rounded-2xl rounded-bl-md px-4 py-4 bg-[#181E26] border border-white/5">
+                <div className="w-full px-0.5 py-1 sm:bg-surface-alt sm:border sm:border-line sm:rounded-2xl sm:rounded-bl-md sm:px-5 sm:py-4">
                   <FormattedCoachMessage content={m.content} />
                 </div>
               )}
               {m.actionSummary && (
-                <span className="text-xs font-medium text-[#C8F135] px-1">{m.actionSummary}</span>
+                <span className="text-xs font-medium text-accent px-1">{m.actionSummary}</span>
               )}
             </div>
           ))}
 
           {sending && (
-            <div className="flex items-center gap-2 text-sm text-[#9AA4B2] px-1">
-              <Loader2 className="w-4 h-4 animate-spin text-[#C8F135]" />
+            <div className="flex items-center gap-2.5 text-base text-ink-muted px-1">
+              <Loader2 className="w-4 h-4 animate-spin text-accent" />
               Analisando seu histórico...
             </div>
           )}
           <div ref={endRef} />
         </div>
 
-        {error && <p className="px-4 py-2 text-xs text-[#FF8A8A] border-t border-white/5 shrink-0">{error}</p>}
+        {error && <p className="px-4 py-2 text-xs text-[#FF8A8A] border-t border-line shrink-0">{error}</p>}
 
         <form
           onSubmit={(e) => {
             e.preventDefault();
             handleSend();
           }}
-          className="p-3 border-t border-white/5 flex items-center gap-2 bg-[#0F1318] shrink-0"
+          className="p-3 border-t border-line flex items-center gap-2 bg-footer shrink-0"
         >
           <input
             value={input}
             onChange={(e) => setInput(e.target.value)}
             disabled={!isOnline}
-            placeholder={isOnline ? 'Digite um treino, refeição, água ou dúvida...' : 'Volte a ficar online...'}
+            placeholder={isOnline ? 'Perguntar ao Coach IA...' : 'Volte a ficar online...'}
             maxLength={1500}
-            className="flex-1 min-w-0 bg-[#1A1F27] border border-white/10 rounded-xl px-4 py-3 text-sm sm:text-base text-[#F4F6F9] placeholder-[#6F7A88] focus:outline-none focus:border-[#C8F135] disabled:opacity-60"
+            className="flex-1 min-w-0 bg-elevated border border-line rounded-2xl px-4 py-3 text-[17px] sm:text-[18px] text-ink placeholder:text-ink-faint focus:outline-none focus:border-accent disabled:opacity-60"
           />
           <button
             type="submit"
             disabled={sending || !input.trim() || !isOnline}
-            className="w-12 h-12 rounded-xl bg-[#C8F135] text-[#090C10] flex items-center justify-center shrink-0 hover:brightness-105 transition disabled:opacity-50"
+            className="w-12 h-12 rounded-2xl bg-accent text-accent-ink flex items-center justify-center shrink-0 hover:brightness-105 transition disabled:opacity-50"
             aria-label="Enviar mensagem"
           >
             <Send className="w-5 h-5" />
@@ -555,26 +555,26 @@ export function CoachView({
       {/* Memory Drawer Modal (opened on demand via header button) */}
       {memoryOpen && (
         <div
-          className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4"
+          className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4"
           onClick={() => setMemoryOpen(false)}
         >
           <div
-            className="w-full sm:max-w-md bg-[#13171D] rounded-t-3xl sm:rounded-3xl p-5 border border-white/10 space-y-4 max-h-[82dvh] flex flex-col"
+            className="w-full sm:max-w-md bg-surface rounded-t-3xl sm:rounded-3xl p-5 border border-line-strong space-y-4 max-h-[82dvh] flex flex-col"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-start justify-between gap-3 shrink-0">
               <div className="space-y-1">
-                <h2 className="text-lg font-bold inline-flex items-center gap-2">
-                  <Brain className="w-5 h-5 text-[#C8F135]" /> Memória da IA
+                <h2 className="text-lg font-bold text-ink inline-flex items-center gap-2">
+                  <Brain className="w-5 h-5 text-accent" /> Memória da IA
                 </h2>
-                <p className="text-xs text-[#8E99A8] leading-relaxed">
+                <p className="text-xs text-ink-muted leading-relaxed">
                   Fatos salvos para manter continuidade entre conversas. Você pode adicionar ou remover qualquer item.
                 </p>
               </div>
               <button
                 type="button"
                 onClick={() => setMemoryOpen(false)}
-                className="p-2 rounded-xl bg-[#1A1F27] text-[#9AA4B2] hover:text-white shrink-0"
+                className="p-2 rounded-xl bg-elevated text-ink-soft hover:text-ink shrink-0"
                 aria-label="Fechar memória da IA"
               >
                 <X className="w-4 h-4" />
@@ -585,7 +585,7 @@ export function CoachView({
               <select
                 value={newCategory}
                 onChange={(e) => setNewCategory(e.target.value as MemoryCategory)}
-                className="w-full bg-[#1A1F27] border border-white/10 rounded-xl px-3.5 py-2.5 text-sm text-[#F4F6F9]"
+                className="w-full bg-elevated border border-line rounded-xl px-3.5 py-2.5 text-sm text-ink"
               >
                 {(Object.keys(MEMORY_CATEGORY_LABELS) as MemoryCategory[]).map((cat) => (
                   <option key={cat} value={cat}>
@@ -599,11 +599,11 @@ export function CoachView({
                   onChange={(e) => setNewFact(e.target.value)}
                   placeholder="Ex: Evitar desenvolvimento por trás da nuca"
                   maxLength={300}
-                  className="flex-1 min-w-0 bg-[#1A1F27] border border-white/10 rounded-xl px-3.5 py-2.5 text-sm text-[#F4F6F9] focus:outline-none focus:border-[#C8F135]"
+                  className="flex-1 min-w-0 bg-elevated border border-line rounded-xl px-3.5 py-2.5 text-sm text-ink focus:outline-none focus:border-accent"
                 />
                 <button
                   type="submit"
-                  className="w-11 h-11 rounded-xl bg-[#C8F135] text-[#090C10] flex items-center justify-center shrink-0"
+                  className="w-11 h-11 rounded-xl bg-accent text-accent-ink flex items-center justify-center shrink-0"
                   aria-label="Adicionar memória"
                 >
                   <Plus className="w-5 h-5" />
@@ -613,25 +613,25 @@ export function CoachView({
 
             <div className="space-y-2.5 overflow-y-auto pr-1 pb-safe">
               {memories.length === 0 ? (
-                <p className="text-sm text-[#7D8794] py-6 text-center">
+                <p className="text-sm text-ink-faint py-6 text-center">
                   Nenhuma memória salva ainda.
                 </p>
               ) : (
                 memories.map((mem) => (
                   <div
                     key={mem.id}
-                    className="bg-[#1A1F27] rounded-2xl p-3.5 border border-white/5 flex items-start justify-between gap-2.5"
+                    className="bg-elevated rounded-2xl p-3.5 border border-line flex items-start justify-between gap-2.5"
                   >
                     <div className="min-w-0">
-                      <p className="text-xs font-semibold text-[#C8F135]">
+                      <p className="text-xs font-semibold text-accent">
                         {MEMORY_CATEGORY_LABELS[mem.category]}
                       </p>
-                      <p className="text-sm text-[#E2E8F0] leading-relaxed mt-1">{mem.fact}</p>
+                      <p className="text-sm text-ink-body leading-relaxed mt-1">{mem.fact}</p>
                     </div>
                     <button
                       type="button"
                       onClick={() => onDeleteMemory(mem.id)}
-                      className="p-1.5 text-[#7D8794] hover:text-[#FF5C5C] shrink-0"
+                      className="p-1.5 text-ink-faint hover:text-[#FF5C5C] shrink-0"
                       aria-label="Remover memória"
                     >
                       <Trash2 className="w-4 h-4" />
