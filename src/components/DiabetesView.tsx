@@ -4,6 +4,7 @@ import type { GlucoseContext, GlucoseLog, MealEntry, UserProfile, WorkoutSession
 import { getTodayIso, GLUCOSE_CONTEXT_LABELS } from '../types';
 import { getDiabetesInsightsWithAi } from '../lib/aiApi';
 import { AreaLineChart } from './Charts';
+import { DiabetesReport } from './DiabetesReport';
 
 interface DiabetesViewProps {
   profile: UserProfile;
@@ -116,8 +117,8 @@ export function DiabetesView({
     'w-full bg-elevated border border-line rounded-xl px-3 py-2 text-sm text-ink focus:outline-none focus:border-accent-2';
 
   return (
-    <div className="space-y-6">
-      <div>
+    <div className="space-y-6 print:space-y-0">
+      <div className="print:hidden">
         <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight">Modo Especial para Diabetes</h1>
         <p className="text-xs text-ink-muted mt-1">
           Organização de glicemia, carboidratos, exercícios e anotações para levar às suas consultas.
@@ -125,7 +126,7 @@ export function DiabetesView({
       </div>
 
       {/* Mandatory Safety Disclaimer */}
-      <div className="bg-elevated rounded-2xl p-4 border border-accent-2/35 flex items-start gap-3">
+      <div className="bg-elevated rounded-2xl p-4 border border-accent-2/35 flex items-start gap-3 print:hidden">
         <ShieldAlert className="w-5 h-5 text-accent-2 shrink-0 mt-0.5" />
         <div className="space-y-1 text-xs text-ink-body leading-relaxed">
           <p className="font-bold text-ink">Aviso obrigatório de segurança</p>
@@ -137,7 +138,7 @@ export function DiabetesView({
 
       {/* Active Educational Safety Alert */}
       {activeAlert && (
-        <div className="bg-[#FF5C5C]/10 border border-[#FF5C5C]/35 rounded-2xl p-4 flex items-start gap-3">
+        <div className="bg-[#FF5C5C]/10 border border-[#FF5C5C]/35 rounded-2xl p-4 flex items-start gap-3 print:hidden">
           <AlertTriangle className="w-5 h-5 text-[#FF8A8A] shrink-0 mt-0.5" />
           <div className="text-xs text-ink-body leading-relaxed">
             <p className="font-bold">
@@ -152,7 +153,7 @@ export function DiabetesView({
       )}
 
       {/* KPI Strip */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 print:hidden">
         <div className="bg-surface rounded-2xl p-4 border border-line">
           <p className="text-xs text-ink-muted">Última medição</p>
           <p className="text-2xl font-extrabold font-mono tabular-nums mt-1">
@@ -170,10 +171,10 @@ export function DiabetesView({
         </div>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-        <div className="lg:col-span-7 space-y-5">
-          <div className="bg-surface rounded-3xl p-5 border border-line space-y-4">
-            <div className="flex items-center justify-between gap-2 flex-wrap">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start print:block">
+        <div className="lg:col-span-7 space-y-5 print:space-y-0">
+          <div className="bg-surface rounded-3xl p-5 border border-line space-y-4 print:bg-transparent print:border-0 print:p-0 print:shadow-none print:space-y-0">
+            <div className="flex items-center justify-between gap-2 flex-wrap print:hidden">
               <div>
                 <h2 className="text-base font-bold">Curva glicêmica (mg/dL)</h2>
                 <p className="text-xs text-ink-muted">Linhas tracejadas indicam seus limites de alerta configurados.</p>
@@ -188,24 +189,29 @@ export function DiabetesView({
                 Resumo para consulta
               </button>
             </div>
-            <AreaLineChart
-              data={chartData}
-              unit="mg/dL"
-              color="var(--ms-accent-2)"
-              height={190}
-              lowThreshold={lowLimit}
-              highThreshold={highLimit}
-            />
-            {insightsError && <p className="text-xs text-[#FF8A8A]">{insightsError}</p>}
+            <div className="print:hidden">
+              <AreaLineChart
+                data={chartData}
+                unit="mg/dL"
+                color="var(--ms-accent-2)"
+                height={190}
+                lowThreshold={lowLimit}
+                highThreshold={highLimit}
+              />
+            </div>
+            {insightsError && <p className="text-xs text-[#FF8A8A] print:hidden">{insightsError}</p>}
             {insights && (
-              <div className="p-4 rounded-2xl bg-elevated border border-line text-xs sm:text-sm text-ink-body whitespace-pre-wrap leading-relaxed">
-                {insights}
-              </div>
+              <DiabetesReport
+                markdown={insights}
+                patientName={profile.name}
+                lowLimit={lowLimit}
+                highLimit={highLimit}
+              />
             )}
           </div>
 
           {/* History List */}
-          <div className="bg-surface rounded-3xl p-5 border border-line space-y-3">
+          <div className="bg-surface rounded-3xl p-5 border border-line space-y-3 print:hidden">
             <h3 className="text-base font-bold">Diário de medições</h3>
             {glucoseLogs.length === 0 ? (
               <p className="text-sm text-ink-faint text-center py-6">Nenhuma medição registrada ainda.</p>
@@ -268,7 +274,7 @@ export function DiabetesView({
         </div>
 
         {/* Right Column: Manual Form & Alert Thresholds */}
-        <div className="lg:col-span-5 space-y-5">
+        <div className="lg:col-span-5 space-y-5 print:hidden">
           <form onSubmit={handleSave} className="bg-surface rounded-3xl p-5 border border-line space-y-3.5">
             <h3 className="text-base font-bold">Registrar glicemia</h3>
             <div className="grid grid-cols-2 gap-3">
@@ -322,7 +328,7 @@ export function DiabetesView({
             <button
               type="submit"
               disabled={saving}
-              className="w-full h-11 rounded-2xl bg-accent-2 text-accent-ink font-bold text-sm flex items-center justify-center gap-2 hover:brightness-105 transition disabled:opacity-60"
+              className="w-full h-11 rounded-2xl bg-accent-2 text-accent-2-ink font-bold text-sm flex items-center justify-center gap-2 hover:brightness-105 transition disabled:opacity-60"
             >
               {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Plus className="w-4 h-4" />}
               Salvar medição

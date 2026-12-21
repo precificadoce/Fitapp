@@ -278,3 +278,30 @@
 .animate-check-bounce {
   animation: check-bounce 0.48s cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
+
+@media print {
+  @page {
+    size: A4;
+    margin: 12mm;
+  }
+
+  html,
+  body {
+    background: #ffffff !important;
+    color: #0f172a !important;
+    font-size: 12pt !important;
+  }
+
+  .bg-surface,
+  .diabetes-report-sheet {
+    box-shadow: none !important;
+  }
+
+  table,
+  tr,
+  td,
+  th {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+}

@@ -777,13 +777,13 @@ function FittrackApp() {
   const isCoachTab = activeTab === 'coach';
 
   return (
-    <div
-      className={`bg-canvas text-ink flex flex-col lg:flex-row ${
-        isCoachTab ? 'h-[100dvh] overflow-hidden' : 'min-h-screen'
-      }`}
-    >
+      <div
+        className={`bg-canvas text-ink flex flex-col lg:flex-row print:bg-white print:block ${
+          isCoachTab ? 'h-[100dvh] overflow-hidden' : 'min-h-screen'
+        }`}
+      >
       {/* Desktop Left Sidebar */}
-      <aside className="hidden lg:flex lg:flex-col lg:w-64 lg:shrink-0 bg-bar border-r border-line p-5 justify-between sticky top-0 h-screen">
+      <aside className="hidden lg:flex lg:flex-col lg:w-64 lg:shrink-0 bg-bar border-r border-line p-5 justify-between sticky top-0 h-screen print:hidden">
         <div className="space-y-7">
           <button
             type="button"
@@ -862,7 +862,7 @@ function FittrackApp() {
       {/* Main Content Area */}
       <div className={`flex-1 flex flex-col min-w-0 ${isCoachTab ? 'min-h-0 overflow-hidden' : ''}`}>
         {/* Compact Mobile Top Bar with safe-area padding */}
-        <header className="lg:hidden sticky top-0 z-30 min-h-14 pt-safe pb-2 px-4 bg-canvas/90 backdrop-blur-md border-b border-line flex items-center justify-between gap-2">
+        <header className="lg:hidden sticky top-0 z-30 min-h-14 pt-safe pb-2 px-4 bg-canvas/90 backdrop-blur-md border-b border-line flex items-center justify-between gap-2 print:hidden">
           <button
             type="button"
             onClick={() => setActiveTab('home')}
@@ -923,15 +923,17 @@ function FittrackApp() {
           className={
             isCoachTab
               ? 'flex-1 min-h-0 w-full max-w-4xl mx-auto px-2.5 sm:px-6 lg:px-8 pt-2 pb-[calc(4rem+max(1.25rem,env(safe-area-inset-bottom,0px))+0.5rem)] lg:py-5 flex flex-col overflow-hidden'
-              : 'flex-1 w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-5 pb-28 lg:pb-10'
+              : 'flex-1 w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-5 pb-28 lg:pb-10 print:max-w-none print:p-0'
           }
         >
-          <OfflineBanner
-            isOnline={isOnline}
-            pendingCount={pendingCount}
-            syncing={syncing}
-            justSynced={justSynced}
-          />
+          <div className="print:hidden">
+            <OfflineBanner
+              isOnline={isOnline}
+              pendingCount={pendingCount}
+              syncing={syncing}
+              justSynced={justSynced}
+            />
+          </div>
 
           {activeTab === 'home' && (
             <DashboardView
@@ -1181,7 +1183,7 @@ function FittrackApp() {
       </div>
 
       {/* Mobile Bottom 5-Tab Navigation Bar with Android safe-area padding */}
-      <nav className="lg:hidden fixed bottom-0 left-0 right-0 z-40 bg-bar/95 backdrop-blur-md border-t border-line-strong pb-safe">
+      <nav className="lg:hidden fixed bottom-0 left-0 right-0 z-40 bg-bar/95 backdrop-blur-md border-t border-line-strong pb-safe print:hidden">
         <div className="grid grid-cols-5 h-16 items-center">
           {navItems.map((item) => {
             const Icon = item.icon;
