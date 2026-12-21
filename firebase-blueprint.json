@@ -293,6 +293,21 @@
           "type": "string",
           "enum": ["active", "upcoming", "completed"]
         },
+        "targetCalories": {
+          "type": "number"
+        },
+        "targetProteinG": {
+          "type": "number"
+        },
+        "targetCarbsG": {
+          "type": "number"
+        },
+        "targetFatsG": {
+          "type": "number"
+        },
+        "targetWaterMl": {
+          "type": "number"
+        },
         "createdAt": {
           "type": "string",
           "format": "date-time"

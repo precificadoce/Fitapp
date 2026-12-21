@@ -241,19 +241,30 @@ export function NutritionView({
               { label: 'Gorduras', val: Math.round(totals.fats), max: targetFats, color: '#7AA2F7' },
             ].map((m) => {
               const rem = Math.max(0, m.max - m.val);
+              const over = Math.max(0, m.val - m.max);
               return (
-                <div key={m.label} className="space-y-1.5">
+                <div key={m.label} className="space-y-1.5 min-w-0">
                   <p className="text-xs text-[#9AA4B2] truncate">{m.label}</p>
+                  <p className="text-xs font-mono tabular-nums text-[#F4F6F9] leading-tight whitespace-nowrap">
+                    <span className="font-bold">{m.val}</span>
+                    <span className="text-[#7D8794]"> / {m.max}g</span>
+                  </p>
                   <div className="h-1.5 rounded-full bg-white/10 overflow-hidden">
                     <div
-                      className="h-full rounded-full"
+                      className="h-full rounded-full transition-all"
                       style={{
                         width: `${Math.min(100, Math.round((m.val / Math.max(1, m.max)) * 100))}%`,
-                        backgroundColor: m.color,
+                        backgroundColor: over > 0 ? '#FF8F5E' : m.color,
                       }}
                     />
                   </div>
-                  <p className="text-xs font-mono tabular-nums text-[#CBD3DE]">{rem}g restam</p>
+                  <p
+                    className={`text-xs font-mono tabular-nums truncate ${
+                      over > 0 ? 'text-[#FF8F5E]' : rem === 0 ? 'text-[#C8F135]' : 'text-[#8E99A8]'
+                    }`}
+                  >
+                    {over > 0 ? `+${over}g acima` : rem === 0 ? 'Meta batida' : `${rem}g restam`}
+                  </p>
                 </div>
               );
             })}

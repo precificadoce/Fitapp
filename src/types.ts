@@ -83,6 +83,14 @@ export interface WorkoutSet {
 
 export type PlanStatus = 'active' | 'upcoming' | 'completed';
 
+export interface MacroTargets {
+  dailyCalories: number;
+  dailyProteinG: number;
+  dailyCarbsG: number;
+  dailyFatsG: number;
+  dailyWaterMl?: number;
+}
+
 export interface WorkoutPlan {
   id: string;
   ownerId: string;
@@ -97,6 +105,11 @@ export interface WorkoutPlan {
   phaseOrder?: number;
   startDate?: string;
   planStatus?: PlanStatus;
+  targetCalories?: number;
+  targetProteinG?: number;
+  targetCarbsG?: number;
+  targetFatsG?: number;
+  targetWaterMl?: number;
   createdAt?: unknown;
   updatedAt?: unknown;
 }
@@ -182,10 +195,50 @@ export const IMAGES = {
   upperBody: '/src/assets/images/hero_upper_body_1797735813564.jpg',
   benchPress: '/src/assets/images/hero_bench_press_1797735815592.jpg',
   fullBody: '/src/assets/images/hero_full_body_1797735813878.jpg',
+  muscleBack: '/src/assets/images/muscle_back_1797818031421.jpg',
+  muscleShoulders: '/src/assets/images/muscle_shoulders_1797818031772.jpg',
+  muscleBiceps: '/src/assets/images/muscle_biceps_1797818031584.jpg',
+  muscleTriceps: '/src/assets/images/muscle_triceps_1797818032752.jpg',
+  muscleLegs: '/src/assets/images/muscle_legs_1797818033349.jpg',
+  muscleAbs: '/src/assets/images/muscle_abs_1797818031734.jpg',
   tapiocaEggs: '/src/assets/images/meal_tapioca_eggs_1797735813588.jpg',
   chickenRice: '/src/assets/images/meal_chicken_rice_1797735814299.jpg',
   avatar: '/src/assets/images/avatar_athlete_1797735814605.jpg',
 } as const;
+
+export function getMuscleHeroImage(muscleGroup: string): string {
+  const normalized = (muscleGroup || '')
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '');
+
+  if (normalized.includes('costa') || normalized.includes('dorsal') || normalized.includes('trapezio')) {
+    return IMAGES.muscleBack;
+  }
+  if (normalized.includes('ombro') || normalized.includes('deltoide')) {
+    return IMAGES.muscleShoulders;
+  }
+  if (normalized.includes('bicep') || normalized.includes('antebraco')) {
+    return IMAGES.muscleBiceps;
+  }
+  if (normalized.includes('tricep')) {
+    return IMAGES.muscleTriceps;
+  }
+  if (
+    normalized.includes('perna') ||
+    normalized.includes('gluteo') ||
+    normalized.includes('coxa') ||
+    normalized.includes('quadriceps') ||
+    normalized.includes('posterior') ||
+    normalized.includes('panturrilha')
+  ) {
+    return IMAGES.muscleLegs;
+  }
+  if (normalized.includes('abdom') || normalized.includes('core') || normalized.includes('lombar')) {
+    return IMAGES.muscleAbs;
+  }
+  return IMAGES.benchPress;
+}
 
 export const GOAL_LABELS: Record<UserGoal, string> = {
   hipertrofia: 'Hipertrofia',

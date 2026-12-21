@@ -23,7 +23,7 @@ import type {
   WorkoutSet,
 } from '../types';
 import { estimateDailyWaterMl, formatWaterMl, getTodayIso, GOAL_LABELS, IMAGES } from '../types';
-import { buildPlanTimeline } from '../lib/planUtils';
+import { buildPlanTimeline, extractPlanMacroTargets, formatMacroSummary } from '../lib/planUtils';
 import { ProgressRing } from './Charts';
 
 interface DashboardViewProps {
@@ -201,6 +201,15 @@ export function DashboardView({
                         ? `${lastWorkout.durationMin} min · ${lastWorkout.muscleGroups || 'Força e hipertrofia'}`
                         : '50 min · Foco em hipertrofia e progressão'}
                   </p>
+                  {planTimeline.active && (() => {
+                    const activeMacros = extractPlanMacroTargets(planTimeline.active.plan);
+                    if (!activeMacros) return null;
+                    return (
+                      <p className="text-xs font-mono tabular-nums text-[#FF8F5E]">
+                        {formatMacroSummary(activeMacros)}
+                      </p>
+                    );
+                  })()}
                 </div>
                 <button
                   type="button"

@@ -132,6 +132,11 @@ service cloud.firestore {
         && isOptionalNumber(data, 'phaseOrder', 1, 52)
         && (!('startDate' in data) || isDateString(data.startDate))
         && (!('planStatus' in data) || data.planStatus in ['active', 'upcoming', 'completed'])
+        && isOptionalNumber(data, 'targetCalories', 800, 10000)
+        && isOptionalNumber(data, 'targetProteinG', 20, 500)
+        && isOptionalNumber(data, 'targetCarbsG', 10, 1200)
+        && isOptionalNumber(data, 'targetFatsG', 10, 400)
+        && isOptionalNumber(data, 'targetWaterMl', 500, 10000)
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
     }
@@ -285,7 +290,7 @@ service cloud.firestore {
           && isVerifiedOwner(userId)
           && isValidWorkoutPlan(incoming(), userId)
           && incoming().keys().hasAll(['ownerId', 'name', 'splitType', 'scheduleText', 'isActive', 'createdAt', 'updatedAt'])
-          && incoming().keys().hasOnly(['ownerId', 'name', 'splitType', 'goal', 'summary', 'scheduleText', 'deloadNote', 'isActive', 'durationWeeks', 'phaseOrder', 'startDate', 'planStatus', 'createdAt', 'updatedAt'])
+          && incoming().keys().hasOnly(['ownerId', 'name', 'splitType', 'goal', 'summary', 'scheduleText', 'deloadNote', 'isActive', 'durationWeeks', 'phaseOrder', 'startDate', 'planStatus', 'targetCalories', 'targetProteinG', 'targetCarbsG', 'targetFatsG', 'targetWaterMl', 'createdAt', 'updatedAt'])
           && incoming().createdAt == request.time
           && incoming().updatedAt == request.time;
 
@@ -295,7 +300,7 @@ service cloud.firestore {
           && incoming().ownerId == existing().ownerId
           && incoming().createdAt == existing().createdAt
           && incoming().updatedAt == request.time
-          && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'splitType', 'goal', 'summary', 'scheduleText', 'deloadNote', 'isActive', 'durationWeeks', 'phaseOrder', 'startDate', 'planStatus', 'updatedAt']);
+          && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'splitType', 'goal', 'summary', 'scheduleText', 'deloadNote', 'isActive', 'durationWeeks', 'phaseOrder', 'startDate', 'planStatus', 'targetCalories', 'targetProteinG', 'targetCarbsG', 'targetFatsG', 'targetWaterMl', 'updatedAt']);
 
         allow delete: if isValidId(userId) && isValidId(planId) && isVerifiedOwner(userId);
       }

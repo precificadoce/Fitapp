@@ -1,6 +1,6 @@
 import { auth } from './firebase';
 import { getApiBaseUrl, isCapacitorNative, normalizeApiBaseUrl } from './platform';
-import type { MealType, UserProfile, WorkoutSet, GlucoseLog, MealEntry, WorkoutSession, AiMemoryItem } from '../types';
+import type { MacroTargets, MealType, UserProfile, WorkoutSet, GlucoseLog, MealEntry, WorkoutSession, AiMemoryItem } from '../types';
 
 export interface EstimatedMealItem {
   name: string;
@@ -30,6 +30,7 @@ export interface TrainerProgramResult {
   summary: string;
   scheduleText: string;
   deloadNote: string;
+  macroTargets?: MacroTargets;
 }
 
 export interface DetectedWorkoutSet {
@@ -42,9 +43,10 @@ export interface DetectedWorkoutSet {
 }
 
 export interface ChatDetectedAction {
-  type: 'none' | 'weight' | 'meal' | 'workout' | 'sets' | 'glucose' | 'water';
+  type: 'none' | 'weight' | 'meal' | 'workout' | 'sets' | 'glucose' | 'water' | 'macro_targets';
   weightKg?: number;
   waterMl?: number;
+  macroTargets?: MacroTargets;
   title?: string;
   mealType?: MealType;
   calories?: number;

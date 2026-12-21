@@ -67,3 +67,38 @@
   -ms-overflow-style: none;
   scrollbar-width: none;
 }
+
+@keyframes celebrate-pop {
+  0% {
+    opacity: 0;
+    transform: translateY(-16px) scale(0.92);
+  }
+  65% {
+    opacity: 1;
+    transform: translateY(3px) scale(1.03);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes check-bounce {
+  0% {
+    transform: scale(0.5) rotate(-18deg);
+  }
+  55% {
+    transform: scale(1.22) rotate(6deg);
+  }
+  100% {
+    transform: scale(1) rotate(0deg);
+  }
+}
+
+.animate-celebrate-pop {
+  animation: celebrate-pop 0.42s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.animate-check-bounce {
+  animation: check-bounce 0.48s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}

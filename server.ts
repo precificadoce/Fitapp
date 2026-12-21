@@ -233,13 +233,14 @@ TREINO A — PEITO, OMBROS E TRÍCEPS:
 1. Supino reto: 3x8-10 reps, descanso 120s (RIR 1-2)
 2. Desenvolvimento com halteres: 3x10-12 reps, descanso 90s
 
-- Respeite totalmente limitações físicas, equipamentos e frequência semanal do perfil.`;
+- Respeite totalmente limitações físicas, equipamentos e frequência semanal do perfil.
+- Em CADA fase, inclua também "macroTargets" (dailyCalories, dailyProteinG, dailyCarbsG, dailyFatsG, dailyWaterMl) ajustados ao objetivo, peso, idade, altura e volume de treino daquela fase, formando um pacote completo de treino + alimentação.`;
 
       const interaction = await ai.interactions.create({
         model: 'gemini-helium',
         input: annualPrompt,
         system_instruction:
-          'Você é um treinador de força e periodização esportiva. Priorize segurança articular, progressão sustentável por blocos semanais, controle de fadiga e deload planejado. Responda em português do Brasil.',
+          'Você é um treinador de força, periodização esportiva e nutrição aplicada ao treino. Priorize segurança articular, progressão sustentável por blocos semanais, metas de macros realistas (sem prescrever insulina ou medicamentos), controle de fadiga e deload planejado. Responda em português do Brasil.',
         store: false,
         response_format: {
           type: 'text',
@@ -259,8 +260,19 @@ TREINO A — PEITO, OMBROS E TRÍCEPS:
                     summary: { type: 'string' },
                     scheduleText: { type: 'string' },
                     deloadNote: { type: 'string' },
+                    macroTargets: {
+                      type: 'object',
+                      properties: {
+                        dailyCalories: { type: 'number' },
+                        dailyProteinG: { type: 'number' },
+                        dailyCarbsG: { type: 'number' },
+                        dailyFatsG: { type: 'number' },
+                        dailyWaterMl: { type: 'number' },
+                      },
+                      required: ['dailyCalories', 'dailyProteinG', 'dailyCarbsG', 'dailyFatsG'],
+                    },
                   },
-                  required: ['name', 'splitType', 'durationWeeks', 'phaseOrder', 'summary', 'scheduleText', 'deloadNote'],
+                  required: ['name', 'splitType', 'durationWeeks', 'phaseOrder', 'summary', 'scheduleText', 'deloadNote', 'macroTargets'],
                 },
               },
             },
@@ -285,13 +297,14 @@ REGRAS DE FORMATAÇÃO OBRIGATÓRIAS para "scheduleText":
 - Separe cada bloco (Organização semanal, Aquecimento, Treino A, Treino B, etc.) com uma linha em branco (\n\n).
 - NÃO use "|" para separar treinos e NÃO escreva tudo em um único bloco corrido.
 - Coloque cada exercício em sua própria linha numerada (1. ..., 2. ..., 3. ...) com séries, faixa de repetições, descanso sugerido e RIR/RPE.
-- Respeite totalmente as limitações físicas informadas e inclua recomendação de semana de deload.`;
+- Respeite totalmente as limitações físicas informadas e inclua recomendação de semana de deload.
+- Inclua "macroTargets" (dailyCalories, dailyProteinG, dailyCarbsG, dailyFatsG, dailyWaterMl) coerentes com o perfil e o objetivo desta fase, formando um pacote completo de treino + macros.`;
 
     const interaction = await ai.interactions.create({
       model: 'gemini-helium',
       input: prompt,
       system_instruction:
-        'Você é um treinador de força e ciência do esporte. Priorize segurança articular, progressão sustentável, controle de fadiga e deload planejado. Responda em português do Brasil.',
+        'Você é um treinador de força, ciência do esporte e nutrição aplicada ao treino. Priorize segurança articular, progressão sustentável, metas de macros realistas (sem prescrever insulina ou medicamentos), controle de fadiga e deload planejado. Responda em português do Brasil.',
       store: false,
       response_format: {
         type: 'text',
@@ -305,8 +318,19 @@ REGRAS DE FORMATAÇÃO OBRIGATÓRIAS para "scheduleText":
             summary: { type: 'string' },
             scheduleText: { type: 'string' },
             deloadNote: { type: 'string' },
+            macroTargets: {
+              type: 'object',
+              properties: {
+                dailyCalories: { type: 'number' },
+                dailyProteinG: { type: 'number' },
+                dailyCarbsG: { type: 'number' },
+                dailyFatsG: { type: 'number' },
+                dailyWaterMl: { type: 'number' },
+              },
+              required: ['dailyCalories', 'dailyProteinG', 'dailyCarbsG', 'dailyFatsG'],
+            },
           },
-          required: ['name', 'splitType', 'durationWeeks', 'summary', 'scheduleText', 'deloadNote'],
+          required: ['name', 'splitType', 'durationWeeks', 'summary', 'scheduleText', 'deloadNote', 'macroTargets'],
         },
       },
     });
@@ -378,7 +402,8 @@ REGRAS FUNDAMENTAIS:
    - Se for treino realizado (com ou sem séries detalhadas): type = "workout", title, muscleGroups, durationMin, estimatedKcal, e se o usuário citar exercícios/cargas/reps (ex: "supino 80kg x 8, 80kg x 7"), preencha também "sets" (uma entrada por série!).
    - Se o usuário relatar apenas séries realizadas (ex: "fiz supino reto 3x8 com 80kg RPE 8"): type = "sets", sets = [{ exerciseName, muscleGroup, weightKg, reps, rpe?, toFailure? }].
    - Se for glicemia: type = "glucose", glucoseMgDl, glucoseContext ("jejum"|"pre_refeicao"|"pos_refeicao"|"pre_treino"|"pos_treino"|"dormir"|"outro"), carbsG opcional.
-   - Se não houver registro numérico/factual claro: type = "none".
+   - Se o usuário perguntar sobre treino, dieta ou metas — ou sempre que VOCÊ recomendar na resposta uma meta diária de calorias e macronutrientes para seguir com o treino — preencha "macroTargets": { dailyCalories, dailyProteinG, dailyCarbsG, dailyFatsG, dailyWaterMl? } para que o app ATUALIZE AUTOMATICAMENTE as metas diárias (pacote completo treino + macros). Se não houver outro registro factual no mesmo turno, use type = "macro_targets".
+   - Se não houver registro numérico/factual claro nem recomendação de novas metas de macros: type = "none".
 5. FORMATAÇÃO OBRIGATÓRIA DA RESPOSTA ("reply"):
    - NUNCA escreva um bloco único e denso de texto corrido.
    - Use parágrafos curtos (2 a 3 frases) sempre separados por linha em branco (\n\n).
@@ -415,9 +440,20 @@ NOVA MENSAGEM DO USUÁRIO:
             detectedAction: {
               type: 'object',
               properties: {
-                type: { type: 'string', enum: ['none', 'weight', 'meal', 'workout', 'sets', 'glucose', 'water'] },
+                type: { type: 'string', enum: ['none', 'weight', 'meal', 'workout', 'sets', 'glucose', 'water', 'macro_targets'] },
                 weightKg: { type: 'number' },
                 waterMl: { type: 'number' },
+                macroTargets: {
+                  type: 'object',
+                  properties: {
+                    dailyCalories: { type: 'number' },
+                    dailyProteinG: { type: 'number' },
+                    dailyCarbsG: { type: 'number' },
+                    dailyFatsG: { type: 'number' },
+                    dailyWaterMl: { type: 'number' },
+                  },
+                  required: ['dailyCalories', 'dailyProteinG', 'dailyCarbsG', 'dailyFatsG'],
+                },
                 title: { type: 'string' },
                 mealType: { type: 'string', enum: ['cafe', 'almoco', 'lanche', 'jantar', 'ceia', 'extra'] },
                 calories: { type: 'number' },

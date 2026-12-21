@@ -319,6 +319,21 @@ export async function addWorkoutPlan(
     if (input.planStatus) {
       payload.planStatus = input.planStatus;
     }
+    if (input.targetCalories !== undefined && Number.isFinite(input.targetCalories)) {
+      payload.targetCalories = Math.round(clampNum(input.targetCalories, 800, 10000, 2300));
+    }
+    if (input.targetProteinG !== undefined && Number.isFinite(input.targetProteinG)) {
+      payload.targetProteinG = Math.round(clampNum(input.targetProteinG, 20, 500, 150));
+    }
+    if (input.targetCarbsG !== undefined && Number.isFinite(input.targetCarbsG)) {
+      payload.targetCarbsG = Math.round(clampNum(input.targetCarbsG, 10, 1200, 250));
+    }
+    if (input.targetFatsG !== undefined && Number.isFinite(input.targetFatsG)) {
+      payload.targetFatsG = Math.round(clampNum(input.targetFatsG, 10, 400, 65));
+    }
+    if (input.targetWaterMl !== undefined && Number.isFinite(input.targetWaterMl)) {
+      payload.targetWaterMl = Math.round(clampNum(input.targetWaterMl, 500, 10000, 2500));
+    }
     const ref = await addDoc(collection(db, path), payload);
     return ref.id;
   } catch (err) {
@@ -332,7 +347,21 @@ export async function updateWorkoutPlan(
   patch: Partial<
     Pick<
       WorkoutPlan,
-      'name' | 'splitType' | 'summary' | 'scheduleText' | 'deloadNote' | 'isActive' | 'durationWeeks' | 'phaseOrder' | 'startDate' | 'planStatus'
+      | 'name'
+      | 'splitType'
+      | 'summary'
+      | 'scheduleText'
+      | 'deloadNote'
+      | 'isActive'
+      | 'durationWeeks'
+      | 'phaseOrder'
+      | 'startDate'
+      | 'planStatus'
+      | 'targetCalories'
+      | 'targetProteinG'
+      | 'targetCarbsG'
+      | 'targetFatsG'
+      | 'targetWaterMl'
     >
   >,
 ): Promise<void> {
@@ -355,6 +384,21 @@ export async function updateWorkoutPlan(
       cleanPatch.startDate = patch.startDate;
     }
     if (patch.planStatus !== undefined) cleanPatch.planStatus = patch.planStatus;
+    if (patch.targetCalories !== undefined && Number.isFinite(patch.targetCalories)) {
+      cleanPatch.targetCalories = Math.round(clampNum(patch.targetCalories, 800, 10000, 2300));
+    }
+    if (patch.targetProteinG !== undefined && Number.isFinite(patch.targetProteinG)) {
+      cleanPatch.targetProteinG = Math.round(clampNum(patch.targetProteinG, 20, 500, 150));
+    }
+    if (patch.targetCarbsG !== undefined && Number.isFinite(patch.targetCarbsG)) {
+      cleanPatch.targetCarbsG = Math.round(clampNum(patch.targetCarbsG, 10, 1200, 250));
+    }
+    if (patch.targetFatsG !== undefined && Number.isFinite(patch.targetFatsG)) {
+      cleanPatch.targetFatsG = Math.round(clampNum(patch.targetFatsG, 10, 400, 65));
+    }
+    if (patch.targetWaterMl !== undefined && Number.isFinite(patch.targetWaterMl)) {
+      cleanPatch.targetWaterMl = Math.round(clampNum(patch.targetWaterMl, 500, 10000, 2500));
+    }
     await updateDoc(doc(db, 'users', uid, 'workoutPlans', planId), cleanPatch);
   } catch (err) {
     handleFirestoreError(err, OperationType.UPDATE, path);

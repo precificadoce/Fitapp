@@ -17,8 +17,6 @@ import {
   updateUserProfile,
   listWorkouts,
   addWorkout,
-  updateWorkoutStatus,
-  deleteWorkout,
   listWorkoutSets,
   addWorkoutSet,
   deleteWorkoutSet,
@@ -63,6 +61,7 @@ import type {
   BodyLog,
   ChatMessage,
   GlucoseLog,
+  MacroTargets,
   MealEntry,
   UserProfile,
   WaterLog,
@@ -71,6 +70,7 @@ import type {
   WorkoutSet,
 } from './types';
 import { estimateDailyWaterMl, getTodayIso, IMAGES } from './types';
+import { extractPlanMacroTargets, sanitizeMacroTargets } from './lib/planUtils';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { AuthScreen } from './components/AuthScreen';
 import { OnboardingModal } from './components/OnboardingModal';
@@ -469,22 +469,33 @@ function FittrackApp() {
       <OnboardingModal
         defaultName={user?.displayName || profile?.name || 'Atleta'}
         defaultEmail={user?.email || ''}
-        onSave={async (newProfile) => {
+        isOnline={isOnline}
+        onSave={async (newProfile, generatedPlans) => {
           if (user && isOnline) {
             await createUserProfile(user.uid, newProfile);
+            for (const plan of generatedPlans) {
+              await addWorkoutPlan(user.uid, plan);
+            }
             await loadAllData(user.uid);
           } else {
             const localProf: UserProfile = {
               ownerId: LOCAL_UID,
               ...newProfile,
             };
+            const localPlans: WorkoutPlan[] = generatedPlans.map((plan, idx) => ({
+              id: `local_p_${Date.now()}_${idx}`,
+              ownerId: LOCAL_UID,
+              ...plan,
+            }));
+            const mergedPlans = localPlans.length > 0 ? [...localPlans, ...plans] : plans;
             setOfflineUid(LOCAL_UID);
             setProfile(localProf);
+            setPlans(mergedPlans);
             saveOfflineSnapshot(LOCAL_UID, {
               profile: localProf,
               workouts,
               sets,
-              plans,
+              plans: mergedPlans,
               meals,
               waterLogs,
               bodyLogs,
@@ -675,9 +686,44 @@ function FittrackApp() {
     }
   };
 
+  const handleUpdateMacroTargets = async (rawTargets: MacroTargets, syncActivePlan = true) => {
+    const clean = sanitizeMacroTargets(rawTargets);
+    if (!clean) return;
+    const patch: Partial<UserProfile> = {
+      dailyCalories: clean.dailyCalories,
+      dailyProteinG: clean.dailyProteinG,
+      dailyCarbsG: clean.dailyCarbsG,
+      dailyFatsG: clean.dailyFatsG,
+      ...(clean.dailyWaterMl ? { dailyWaterMl: clean.dailyWaterMl } : {}),
+    };
+    setProfile((prev) => (prev ? { ...prev, ...patch } : prev));
+    if (canUseCloud) {
+      await updateUserProfile(uid, patch);
+      await refreshProfile();
+    }
+    if (syncActivePlan) {
+      const activePlan = plans.find((p) => p.isActive || p.planStatus === 'active');
+      if (activePlan) {
+        const planMacroPatch = {
+          targetCalories: clean.dailyCalories,
+          targetProteinG: clean.dailyProteinG,
+          targetCarbsG: clean.dailyCarbsG,
+          targetFatsG: clean.dailyFatsG,
+          ...(clean.dailyWaterMl ? { targetWaterMl: clean.dailyWaterMl } : {}),
+        };
+        setPlans((prev) => prev.map((p) => (p.id === activePlan.id ? { ...p, ...planMacroPatch } : p)));
+        if (canUseCloud && !activePlan.id.startsWith('local_')) {
+          await updateWorkoutPlan(uid, activePlan.id, planMacroPatch);
+          setPlans(await listWorkoutPlans(uid));
+        }
+      }
+    }
+  };
+
   const handleActivatePlan = async (id: string) => {
     const today = getTodayIso();
     const snapshot = plans;
+    const targetPlan = snapshot.find((p) => p.id === id);
     setPlans((prev) =>
       prev.map((p) => {
         if (p.id === id) {
@@ -692,6 +738,12 @@ function FittrackApp() {
     if (canUseCloud && !id.startsWith('local_')) {
       await activateWorkoutPlan(uid, id, snapshot, today);
       setPlans(await listWorkoutPlans(uid));
+    }
+    if (targetPlan) {
+      const planMacros = extractPlanMacroTargets(targetPlan);
+      if (planMacros) {
+        await handleUpdateMacroTargets(planMacros, false);
+      }
     }
   };
 
@@ -874,18 +926,6 @@ function FittrackApp() {
               sets={sets}
               plans={plans}
               onAddWorkout={handleAddWorkout}
-              onToggleWorkoutStatus={async (id, status) => {
-                setWorkouts((prev) => prev.map((w) => (w.id === id ? { ...w, status } : w)));
-                if (canUseCloud && !id.startsWith('local_')) {
-                  await updateWorkoutStatus(uid, id, status);
-                }
-              }}
-              onDeleteWorkout={async (id) => {
-                setWorkouts((prev) => prev.filter((w) => w.id !== id));
-                if (canUseCloud && !id.startsWith('local_')) {
-                  await deleteWorkout(uid, id);
-                }
-              }}
               onAddSet={handleAddSet}
               onDeleteSet={async (id) => {
                 setSets((prev) => prev.filter((s) => s.id !== id));
@@ -905,6 +945,7 @@ function FittrackApp() {
               }}
               onUpdatePlan={handleUpdatePlan}
               onActivatePlan={handleActivatePlan}
+              onUpdateMacroTargets={handleUpdateMacroTargets}
               onDeletePlan={async (id) => {
                 setPlans((prev) => prev.filter((p) => p.id !== id));
                 if (canUseCloud && !id.startsWith('local_')) {
@@ -1009,6 +1050,7 @@ function FittrackApp() {
                 setGlucoseLogs(await listGlucoseLogs(uid));
                 return id;
               }}
+              onUpdateMacroTargets={handleUpdateMacroTargets}
             />
           )}
 
