@@ -105,13 +105,78 @@ function getAiClient(): GoogleGenAI {
   });
 }
 
+function isRetryableModelError(err: unknown): { retryable: boolean; cooldownMs: number } {
+  const raw = (err instanceof Error ? err.message : String(err)) || '';
+  const status = typeof err === 'object' && err !== null && 'status' in err ? Number((err as { status?: unknown }).status) : 0;
+  if (status === 429 || raw.includes('429') || raw.includes('RESOURCE_EXHAUSTED') || raw.includes('Rate limit')) {
+    return { retryable: true, cooldownMs: 10 * 60_000 };
+  }
+  if (
+    status === 503 ||
+    status === 500 ||
+    raw.includes('503') ||
+    raw.includes('UNAVAILABLE') ||
+    raw.includes('high demand') ||
+    raw.includes('overloaded')
+  ) {
+    return { retryable: true, cooldownMs: 2 * 60_000 };
+  }
+  return { retryable: false, cooldownMs: 0 };
+}
+
+const modelCooldownUntil = new Map<string, number>();
+
+type InteractionRequest = Omit<Parameters<GoogleGenAI['interactions']['create']>[0], 'model' | 'stream'> & { stream?: false };
+
+async function runAiInteraction(
+  ai: GoogleGenAI,
+  request: InteractionRequest,
+  primaryModel: string = 'gemini-helium',
+  fallbackModel: string = 'gemini-3.5-flash-lite',
+): Promise<{ output_text?: string }> {
+  const candidates = [primaryModel, fallbackModel].filter((m, idx, arr) => m && arr.indexOf(m) === idx);
+  const now = Date.now();
+  const ordered = [
+    ...candidates.filter((m) => (modelCooldownUntil.get(m) || 0) <= now),
+    ...candidates.filter((m) => (modelCooldownUntil.get(m) || 0) > now),
+  ];
+
+  let lastErr: unknown;
+  for (let i = 0; i < ordered.length; i++) {
+    const model = ordered[i];
+    try {
+      const payload: Record<string, unknown> = { ...request, model, stream: false };
+      if (model === 'gemini-3.5-flash-lite') {
+        delete payload.generation_config;
+      }
+      return (await ai.interactions.create(
+        payload as Parameters<GoogleGenAI['interactions']['create']>[0],
+      )) as { output_text?: string };
+    } catch (err) {
+      lastErr = err;
+      const check = isRetryableModelError(err);
+      if (check.retryable) {
+        modelCooldownUntil.set(model, Date.now() + check.cooldownMs);
+      }
+      if (!check.retryable || i === ordered.length - 1) {
+        throw err;
+      }
+      console.warn(`AI model ${model} unavailable, falling back to ${ordered[i + 1]}:`, err instanceof Error ? err.message : err);
+    }
+  }
+  throw lastErr;
+}
+
 function getSafeErrorMessage(err: unknown): { status: number; message: string } {
   const raw = err instanceof Error ? err.message : String(err);
   if (raw.includes('GEMINI_API_KEY')) {
     return { status: 503, message: 'Chave da API Gemini não configurada no painel Secrets.' };
   }
-  if (raw.includes('429') || raw.includes('RESOURCE_EXHAUSTED')) {
-    return { status: 429, message: 'Limite temporário da API Gemini atingido. Tente novamente em instantes.' };
+  if (raw.includes('429') || raw.includes('RESOURCE_EXHAUSTED') || raw.includes('Rate limit')) {
+    return { status: 429, message: 'Limite temporário da IA atingido. Tente novamente em instantes.' };
+  }
+  if (raw.includes('503') || raw.includes('UNAVAILABLE') || raw.includes('high demand') || raw.includes('overloaded')) {
+    return { status: 503, message: 'A IA está com alta demanda agora. Tente novamente em alguns segundos.' };
   }
   if (raw.includes('403') || raw.includes('PERMISSION_DENIED') || raw.includes('API_KEY_INVALID')) {
     return { status: 403, message: 'Verifique a chave da API Gemini no painel Settings > Secrets.' };
@@ -152,47 +217,48 @@ Contexto: ${String(userContext || 'Não informado').slice(0, 320)}
 
 Responda apenas JSON válido. Em "suggestion", dê 1 dica prática e curta (máx. 2 frases) para complementar ou equilibrar a refeição conforme o objetivo e metas restantes.`;
 
-    const interaction = await ai.interactions.create({
-      model: 'gemini-helium',
-      input: prompt,
-      system_instruction:
-        'Nutricionista esportivo brasileiro. Estime calorias/macros de forma realista e concisa em português do Brasil, sem avisos longos.',
-      generation_config: {
-        thinking_level: 'low',
-      },
-      store: false,
-      response_format: {
-        type: 'text',
-        mime_type: 'application/json',
-        schema: {
-          type: 'object',
-          properties: {
-            title: { type: 'string' },
-            items: {
-              type: 'array',
+    const interaction = await runAiInteraction(
+      ai,
+      {
+        input: prompt,
+        system_instruction:
+          'Nutricionista esportivo brasileiro. Estime calorias/macros de forma realista e concisa em português do Brasil, sem avisos longos.',
+        store: false,
+        response_format: {
+          type: 'text',
+          mime_type: 'application/json',
+          schema: {
+            type: 'object',
+            properties: {
+              title: { type: 'string' },
               items: {
-                type: 'object',
-                properties: {
-                  name: { type: 'string' },
-                  quantity: { type: 'string' },
-                  calories: { type: 'number' },
-                  proteinG: { type: 'number' },
-                  carbsG: { type: 'number' },
-                  fatsG: { type: 'number' },
+                type: 'array',
+                items: {
+                  type: 'object',
+                  properties: {
+                    name: { type: 'string' },
+                    quantity: { type: 'string' },
+                    calories: { type: 'number' },
+                    proteinG: { type: 'number' },
+                    carbsG: { type: 'number' },
+                    fatsG: { type: 'number' },
+                  },
+                  required: ['name', 'quantity', 'calories', 'proteinG', 'carbsG', 'fatsG'],
                 },
-                required: ['name', 'quantity', 'calories', 'proteinG', 'carbsG', 'fatsG'],
               },
+              totalCalories: { type: 'number' },
+              totalProteinG: { type: 'number' },
+              totalCarbsG: { type: 'number' },
+              totalFatsG: { type: 'number' },
+              suggestion: { type: 'string' },
             },
-            totalCalories: { type: 'number' },
-            totalProteinG: { type: 'number' },
-            totalCarbsG: { type: 'number' },
-            totalFatsG: { type: 'number' },
-            suggestion: { type: 'string' },
+            required: ['title', 'items', 'totalCalories', 'totalProteinG', 'totalCarbsG', 'totalFatsG', 'suggestion'],
           },
-          required: ['title', 'items', 'totalCalories', 'totalProteinG', 'totalCarbsG', 'totalFatsG', 'suggestion'],
         },
       },
-    });
+      'gemini-3.5-flash-lite',
+      'gemini-helium',
+    );
 
     const parsed = JSON.parse(interaction.output_text?.trim() || '{}');
     res.json({
@@ -238,8 +304,7 @@ TREINO A — PEITO, OMBROS E TRÍCEPS:
 - Respeite totalmente limitações físicas, equipamentos e frequência semanal do perfil.
 - Em CADA fase, inclua também "macroTargets" (dailyCalories, dailyProteinG, dailyCarbsG, dailyFatsG, dailyWaterMl) ajustados ao objetivo, peso, idade, altura e volume de treino daquela fase, formando um pacote completo de treino + alimentação.`;
 
-      const interaction = await ai.interactions.create({
-        model: 'gemini-helium',
+      const interaction = await runAiInteraction(ai, {
         input: annualPrompt,
         system_instruction:
           'Você é um treinador de força, periodização esportiva e nutrição aplicada ao treino. Priorize segurança articular, progressão sustentável por blocos semanais, metas de macros realistas (sem prescrever insulina ou medicamentos), controle de fadiga e deload planejado. Responda em português do Brasil.',
@@ -302,8 +367,7 @@ REGRAS DE FORMATAÇÃO OBRIGATÓRIAS para "scheduleText":
 - Respeite totalmente as limitações físicas informadas e inclua recomendação de semana de deload.
 - Inclua "macroTargets" (dailyCalories, dailyProteinG, dailyCarbsG, dailyFatsG, dailyWaterMl) coerentes com o perfil e o objetivo desta fase, formando um pacote completo de treino + macros.`;
 
-    const interaction = await ai.interactions.create({
-      model: 'gemini-helium',
+    const interaction = await runAiInteraction(ai, {
       input: prompt,
       system_instruction:
         'Você é um treinador de força, ciência do esporte e nutrição aplicada ao treino. Priorize segurança articular, progressão sustentável, metas de macros realistas (sem prescrever insulina ou medicamentos), controle de fadiga e deload planejado. Responda em português do Brasil.',
@@ -366,8 +430,7 @@ Identifique:
 3. Sinais de fadiga ou necessidade de deload, caso aplicável.
 Seja objetivo, técnico e motivador em português do Brasil (máx. 4 parágrafos curtos).`;
 
-    const interaction = await ai.interactions.create({
-      model: 'gemini-helium',
+    const interaction = await runAiInteraction(ai, {
       input: prompt,
       system_instruction:
         'Você é um treinador especialista em hipertrofia e progressão de cargas segura. Não invente dados que não estejam nas séries enviadas.',
@@ -426,8 +489,7 @@ ${Array.isArray(history) ? history.slice(-8).map((h: { role?: string; content?: 
 NOVA MENSAGEM DO USUÁRIO:
 "${message.trim()}"`;
 
-    const interaction = await ai.interactions.create({
-      model: 'gemini-helium',
+    const interaction = await runAiInteraction(ai, {
       input: prompt,
       system_instruction: systemInstruction,
       store: false,
@@ -524,8 +586,7 @@ Treinos recentes: ${JSON.stringify(Array.isArray(workouts) ? workouts.slice(0, 1
 
 Mostre padrões observáveis entre alimentação, exercícios e glicemia registrados, pontos de atenção para anotar no diário de consulta e reforce o aviso de segurança. NÃO sugira doses de insulina nem mudanças medicamentosas.`;
 
-    const interaction = await ai.interactions.create({
-      model: 'gemini-helium',
+    const interaction = await runAiInteraction(ai, {
       input: prompt,
       system_instruction: `Você é um assistente educativo de organização para pessoas com diabetes. ${DIABETES_SAFETY_SYSTEM}`,
       store: false,
