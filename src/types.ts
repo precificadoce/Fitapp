@@ -2,7 +2,7 @@ export type UserGoal = 'hipertrofia' | 'emagrecimento' | 'manutencao' | 'condici
 export type ExperienceLevel = 'iniciante' | 'intermediario' | 'avancado';
 export type UserSex = 'masculino' | 'feminino' | 'outro' | 'nao_informado';
 export type PlanTier = 'free' | 'premium';
-export type MealType = 'cafe' | 'almoco' | 'lanche' | 'jantar' | 'ceia' | 'extra';
+export type MealType = 'cafe' | 'lanche_manha' | 'almoco' | 'lanche' | 'jantar' | 'ceia' | 'extra';
 export type GlucoseContext =
   | 'jejum'
   | 'pre_refeicao'
@@ -255,6 +255,7 @@ export const EXPERIENCE_LABELS: Record<ExperienceLevel, string> = {
 
 export const MEAL_TYPE_LABELS: Record<MealType, string> = {
   cafe: 'Café da manhã',
+  lanche_manha: 'Lanche da manhã',
   almoco: 'Almoço',
   lanche: 'Lanche',
   jantar: 'Jantar',

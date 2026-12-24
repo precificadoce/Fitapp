@@ -1,9 +1,20 @@
 import React, { useState, useMemo } from 'react';
-import { Sparkles, Loader2, Trash2, Edit3, Check, X, Info, Droplets, Plus, Minus } from 'lucide-react';
+import { Sparkles, Loader2, Trash2, Edit3, Check, X, Droplets, Plus, Minus, RefreshCw } from 'lucide-react';
 import type { MealEntry, MealType, UserProfile, WaterLog } from '../types';
 import { estimateDailyWaterMl, formatWaterMl, getTodayIso, IMAGES, MEAL_TYPE_LABELS } from '../types';
 import { estimateMealWithAi, type NutritionEstimateResult } from '../lib/aiApi';
+import { computeDailyNutritionScore } from '../lib/nutritionScore';
 import { ProgressRing } from './Charts';
+
+const MEAL_TYPE_SHORT_LABELS: Record<MealType, string> = {
+  cafe: 'Café',
+  lanche_manha: 'L. manhã',
+  almoco: 'Almoço',
+  lanche: 'Lanche',
+  jantar: 'Jantar',
+  ceia: 'Ceia',
+  extra: 'Extra',
+};
 
 interface NutritionViewProps {
   profile: UserProfile;
@@ -14,7 +25,12 @@ interface NutritionViewProps {
   onAddMeal: (input: Omit<MealEntry, 'id' | 'ownerId' | 'createdAt' | 'updatedAt'>) => Promise<string>;
   onUpdateMeal: (
     id: string,
-    patch: Partial<Pick<MealEntry, 'title' | 'totalCalories' | 'totalProteinG' | 'totalCarbsG' | 'totalFatsG' | 'isEstimated' | 'description'>>,
+    patch: Partial<
+      Pick<
+        MealEntry,
+        'title' | 'totalCalories' | 'totalProteinG' | 'totalCarbsG' | 'totalFatsG' | 'isEstimated' | 'description' | 'itemsSummary'
+      >
+    >,
   ) => Promise<void>;
   onDeleteMeal: (id: string) => Promise<void>;
 }
@@ -46,8 +62,12 @@ export function NutritionView({
   const [editTitle, setEditTitle] = useState('');
   const [saving, setSaving] = useState(false);
 
-  // Existing meal inline edit
+  // Existing meal inline edit (food description + AI recalc, optional manual macro override)
   const [editingId, setEditingId] = useState<string | null>(null);
+  const [rowFoodText, setRowFoodText] = useState('');
+  const [rowRecalculating, setRowRecalculating] = useState(false);
+  const [rowEditError, setRowEditError] = useState('');
+  const [showManualMacros, setShowManualMacros] = useState(false);
   const [rowCal, setRowCal] = useState(0);
   const [rowProt, setRowProt] = useState(0);
   const [rowCarbs, setRowCarbs] = useState(0);
@@ -120,6 +140,16 @@ export function NutritionView({
   const targetFats = profile.dailyFatsG || 65;
   const kcalLeft = Math.max(0, Math.round(targetKcal - totals.cal));
 
+  const dailyScore = useMemo(
+    () =>
+      computeDailyNutritionScore(
+        totals,
+        { cal: targetKcal, prot: targetProt, carbs: targetCarbs, fats: targetFats },
+        dayMeals,
+      ),
+    [totals, targetKcal, targetProt, targetCarbs, targetFats, dayMeals],
+  );
+
   const handleEstimate = async (e: React.FormEvent) => {
     e.preventDefault();
     if (mealText.trim().length < 2) return;
@@ -162,7 +192,7 @@ export function NutritionView({
         totalCarbsG: editCarbs,
         totalFatsG: editFats,
         isEstimated: true,
-        estimationNote: draft?.estimationNote || 'Valores estimados aproximados.',
+        estimationNote: '',
         itemsSummary: draft?.items.map((i) => `${i.name} (${i.quantity})`).join(', ') || mealText.trim(),
       });
       setDraft(null);
@@ -173,8 +203,43 @@ export function NutritionView({
     }
   };
 
-  const handleSaveRowEdit = async (id: string) => {
-    await onUpdateMeal(id, {
+  const handleRecalculateMeal = async (meal: MealEntry) => {
+    const cleaned = rowFoodText.trim();
+    if (cleaned.length < 2) {
+      setRowEditError('Descreva o que foi comido (mínimo 2 caracteres).');
+      return;
+    }
+    setRowRecalculating(true);
+    setRowEditError('');
+    try {
+      const otherTotals = {
+        cal: Math.max(0, totals.cal - meal.totalCalories),
+        prot: Math.max(0, totals.prot - meal.totalProteinG),
+      };
+      const ctx = `Objetivo: ${profile.goal}. Preferências: ${profile.foodPreferences || 'nenhuma'}. Restante hoje (sem esta refeição): ${Math.max(0, Math.round(targetKcal - otherTotals.cal))} kcal, ${Math.max(0, Math.round(targetProt - otherTotals.prot))}g proteína.`;
+      const res = await estimateMealWithAi(cleaned, meal.mealType, ctx);
+      await onUpdateMeal(meal.id, {
+        title: (res.title || meal.title || MEAL_TYPE_LABELS[meal.mealType]).slice(0, 120),
+        description: cleaned,
+        itemsSummary: res.items.map((i) => `${i.name} (${i.quantity})`).join(', ') || cleaned,
+        totalCalories: Math.round(res.totalCalories || 0),
+        totalProteinG: Math.round(res.totalProteinG || 0),
+        totalCarbsG: Math.round(res.totalCarbsG || 0),
+        totalFatsG: Math.round(res.totalFatsG || 0),
+        isEstimated: true,
+      });
+      setEditingId(null);
+      setShowManualMacros(false);
+    } catch (err) {
+      setRowEditError(err instanceof Error ? err.message : 'Não foi possível recalcular agora.');
+    } finally {
+      setRowRecalculating(false);
+    }
+  };
+
+  const handleSaveManualRowEdit = async (meal: MealEntry) => {
+    await onUpdateMeal(meal.id, {
+      description: rowFoodText.trim() || meal.description,
       totalCalories: rowCal,
       totalProteinG: rowProt,
       totalCarbsG: rowCarbs,
@@ -182,6 +247,7 @@ export function NutritionView({
       isEstimated: false,
     });
     setEditingId(null);
+    setShowManualMacros(false);
   };
 
   const inputCls =
@@ -269,6 +335,70 @@ export function NutritionView({
               );
             })}
           </div>
+          {/* Daily 0-10 Nutrition Score (Macros + Food Quality) */}
+          <div className="pt-3 border-t border-line space-y-2.5">
+            {dailyScore ? (
+              <>
+                <div className="flex items-center justify-between gap-3">
+                  <div className="min-w-0">
+                    <p className="text-xs text-ink-muted">Nota do dia · Macros e qualidade</p>
+                    <p className="text-sm font-bold text-ink mt-0.5">
+                      {dailyScore.label}
+                      {dailyScore.isPartialDay ? (
+                        <span className="text-xs font-normal text-ink-faint"> · parcial</span>
+                      ) : null}
+                    </p>
+                  </div>
+                  <div className="flex items-baseline gap-0.5 shrink-0 bg-elevated border border-line rounded-2xl px-3 py-1.5">
+                    <span
+                      className={`text-xl font-extrabold font-mono tabular-nums leading-none ${
+                        dailyScore.overall >= 7.5
+                          ? 'text-accent'
+                          : dailyScore.overall >= 5.5
+                            ? 'text-accent-2'
+                            : 'text-[#FF8A8A]'
+                      }`}
+                    >
+                      {dailyScore.overall.toFixed(1).replace('.', ',')}
+                    </span>
+                    <span className="text-xs font-mono text-ink-faint">/10</span>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-2 gap-3">
+                  {[
+                    { label: 'Macros', value: dailyScore.macroScore, color: 'var(--ms-accent-2)' },
+                    { label: 'Qualidade', value: dailyScore.qualityScore, color: 'var(--ms-accent)' },
+                  ].map((s) => (
+                    <div key={s.label} className="space-y-1">
+                      <div className="flex items-center justify-between text-xs">
+                        <span className="text-ink-muted">{s.label}</span>
+                        <span className="font-mono tabular-nums font-semibold text-ink">
+                          {s.value.toFixed(1).replace('.', ',')}/10
+                        </span>
+                      </div>
+                      <div className="h-1.5 rounded-full bg-line-strong overflow-hidden">
+                        <div
+                          className="h-full rounded-full transition-all"
+                          style={{
+                            width: `${Math.min(100, Math.round(s.value * 10))}%`,
+                            backgroundColor: s.color,
+                          }}
+                        />
+                      </div>
+                    </div>
+                  ))}
+                </div>
+
+                <p className="text-xs text-ink-muted leading-snug">{dailyScore.tip}</p>
+              </>
+            ) : (
+              <div className="flex items-center justify-between gap-2 text-xs text-ink-faint">
+                <span>Nota do dia (0 a 10)</span>
+                <span>Registre refeições para avaliar</span>
+              </div>
+            )}
+          </div>
         </div>
 
         {/* Smart AI Meal Input */}
@@ -277,17 +407,17 @@ export function NutritionView({
             <h2 className="text-base font-bold inline-flex items-center gap-2">
               <Sparkles className="w-4 h-4 text-accent-2" /> Registrar refeição com IA
             </h2>
-            <div className="w-full sm:w-auto grid grid-cols-3 sm:flex items-center gap-1 bg-elevated p-1 rounded-xl">
+            <div className="w-full flex flex-wrap items-center gap-1 bg-elevated p-1 rounded-xl">
               {(Object.keys(MEAL_TYPE_LABELS) as MealType[]).map((mt) => (
                 <button
                   key={mt}
                   type="button"
                   onClick={() => setMealType(mt)}
-                  className={`px-2.5 py-2 rounded-lg text-xs font-semibold whitespace-nowrap text-center transition ${
-                    mealType === mt ? 'bg-accent-2 text-accent-ink' : 'text-ink-muted hover:text-ink'
+                  className={`flex-1 min-w-[68px] px-2 py-2 rounded-lg text-xs font-semibold whitespace-nowrap text-center transition ${
+                    mealType === mt ? 'bg-accent-2 text-accent-2-ink' : 'text-ink-muted hover:text-ink'
                   }`}
                 >
-                  {MEAL_TYPE_LABELS[mt].split(' ')[0]}
+                  {MEAL_TYPE_SHORT_LABELS[mt]}
                 </button>
               ))}
             </div>
@@ -327,10 +457,10 @@ export function NutritionView({
               <button
                 type="submit"
                 disabled={estimating || mealText.trim().length < 2}
-                className="px-5 py-2.5 rounded-xl bg-accent-2 text-accent-ink font-bold text-xs inline-flex items-center gap-2 hover:brightness-105 transition disabled:opacity-50"
+                className="px-5 py-2.5 rounded-xl bg-accent-2 text-accent-2-ink font-bold text-xs inline-flex items-center gap-2 hover:brightness-105 transition disabled:opacity-50"
               >
                 {estimating ? <Loader2 className="w-4 h-4 animate-spin" /> : <Sparkles className="w-4 h-4" />}
-                Estimar nutrientes
+                {estimating ? 'Calculando...' : 'Estimar nutrientes'}
               </button>
             </div>
           </form>
@@ -373,11 +503,6 @@ export function NutritionView({
                   </div>
                 ))}
               </div>
-
-              <p className="text-xs text-ink-muted flex items-start gap-1.5 leading-relaxed">
-                <Info className="w-3.5 h-3.5 text-accent-2 shrink-0 mt-0.5" />
-                <span>{draft.estimationNote}</span>
-              </p>
 
               {draft.suggestion && (
                 <p className="text-xs text-accent leading-relaxed">
@@ -543,7 +668,7 @@ export function NutritionView({
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             {dayMeals.map((m) => {
               const photo =
-                m.mealType === 'cafe' || m.mealType === 'lanche' || m.mealType === 'extra'
+                m.mealType === 'cafe' || m.mealType === 'lanche_manha' || m.mealType === 'lanche' || m.mealType === 'extra'
                   ? IMAGES.tapiocaEggs
                   : IMAGES.chickenRice;
               const isEditing = editingId === m.id;
@@ -572,8 +697,13 @@ export function NutritionView({
                           onClick={() => {
                             if (isEditing) {
                               setEditingId(null);
+                              setRowEditError('');
+                              setShowManualMacros(false);
                             } else {
                               setEditingId(m.id);
+                              setRowFoodText(m.description || m.itemsSummary || m.title);
+                              setRowEditError('');
+                              setShowManualMacros(false);
                               setRowCal(m.totalCalories);
                               setRowProt(m.totalProteinG);
                               setRowCarbs(m.totalCarbsG);
@@ -581,7 +711,8 @@ export function NutritionView({
                             }
                           }}
                           className="p-1.5 text-ink-faint hover:text-accent transition"
-                          aria-label="Editar valores nutricionais"
+                          aria-label="Editar alimentos da refeição"
+                          title="Editar o que foi comido"
                         >
                           <Edit3 className="w-3.5 h-3.5" />
                         </button>
@@ -598,19 +729,81 @@ export function NutritionView({
 
                     {isEditing ? (
                       <div className="space-y-2 pt-1">
-                        <div className="grid grid-cols-4 gap-1.5">
-                          <input type="number" className="bg-elevated rounded-lg px-2 py-1 text-xs font-mono" value={rowCal} onChange={(e) => setRowCal(Number(e.target.value))} />
-                          <input type="number" className="bg-elevated rounded-lg px-2 py-1 text-xs font-mono" value={rowProt} onChange={(e) => setRowProt(Number(e.target.value))} />
-                          <input type="number" className="bg-elevated rounded-lg px-2 py-1 text-xs font-mono" value={rowCarbs} onChange={(e) => setRowCarbs(Number(e.target.value))} />
-                          <input type="number" className="bg-elevated rounded-lg px-2 py-1 text-xs font-mono" value={rowFats} onChange={(e) => setRowFats(Number(e.target.value))} />
+                        <label className="text-xs text-ink-muted block">O que você comeu?</label>
+                        <textarea
+                          rows={2}
+                          className="w-full bg-elevated border border-line rounded-xl px-2.5 py-2 text-xs text-ink focus:outline-none focus:border-accent-2"
+                          value={rowFoodText}
+                          onChange={(e) => setRowFoodText(e.target.value)}
+                          placeholder="Ex: 100g de tapioca, 2 ovos e 1 banana"
+                          maxLength={600}
+                        />
+                        {rowEditError && <p className="text-xs text-[#FF8A8A]">{rowEditError}</p>}
+
+                        <div className="flex flex-wrap items-center gap-2">
+                          <button
+                            type="button"
+                            onClick={() => void handleRecalculateMeal(m)}
+                            disabled={rowRecalculating || rowFoodText.trim().length < 2}
+                            className="px-3 py-1.5 rounded-lg bg-accent-2 text-accent-2-ink text-xs font-bold inline-flex items-center gap-1.5 disabled:opacity-50"
+                          >
+                            {rowRecalculating ? (
+                              <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                            ) : (
+                              <RefreshCw className="w-3.5 h-3.5" />
+                            )}
+                            {rowRecalculating ? 'Recalculando...' : 'Recalcular com IA'}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setEditingId(null);
+                              setRowEditError('');
+                              setShowManualMacros(false);
+                            }}
+                            className="px-2.5 py-1.5 rounded-lg bg-elevated text-ink-muted text-xs font-semibold hover:text-ink"
+                          >
+                            Cancelar
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setShowManualMacros((v) => !v)}
+                            className="text-xs text-ink-faint hover:text-ink underline ml-auto"
+                          >
+                            {showManualMacros ? 'Ocultar números' : 'Ajustar números'}
+                          </button>
                         </div>
-                        <button
-                          type="button"
-                          onClick={() => handleSaveRowEdit(m.id)}
-                          className="px-3 py-1 rounded-lg bg-accent text-accent-ink text-xs font-bold"
-                        >
-                          Salvar ajuste
-                        </button>
+
+                        {showManualMacros && (
+                          <div className="space-y-2 pt-2 border-t border-line">
+                            <div className="grid grid-cols-4 gap-1.5">
+                              {[
+                                { label: 'kcal', val: rowCal, set: setRowCal },
+                                { label: 'P (g)', val: rowProt, set: setRowProt },
+                                { label: 'C (g)', val: rowCarbs, set: setRowCarbs },
+                                { label: 'G (g)', val: rowFats, set: setRowFats },
+                              ].map((f) => (
+                                <div key={f.label}>
+                                  <span className="text-xs text-ink-faint block mb-0.5">{f.label}</span>
+                                  <input
+                                    type="number"
+                                    min={0}
+                                    className="w-full bg-elevated border border-line rounded-lg px-2 py-1 text-xs font-mono text-ink"
+                                    value={f.val}
+                                    onChange={(e) => f.set(Number(e.target.value))}
+                                  />
+                                </div>
+                              ))}
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => void handleSaveManualRowEdit(m)}
+                              className="px-3 py-1 rounded-lg bg-accent text-accent-ink text-xs font-bold"
+                            >
+                              Salvar números
+                            </button>
+                          </div>
+                        )}
                       </div>
                     ) : (
                       <>

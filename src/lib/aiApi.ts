@@ -18,7 +18,7 @@ export interface NutritionEstimateResult {
   totalProteinG: number;
   totalCarbsG: number;
   totalFatsG: number;
-  estimationNote: string;
+  estimationNote?: string;
   suggestion: string;
 }
 

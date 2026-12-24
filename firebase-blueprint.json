@@ -336,7 +336,7 @@
         },
         "mealType": {
           "type": "string",
-          "enum": ["cafe", "almoco", "lanche", "jantar", "ceia", "extra"]
+          "enum": ["cafe", "lanche_manha", "almoco", "lanche", "jantar", "ceia", "extra"]
         },
         "title": {
           "type": "string",

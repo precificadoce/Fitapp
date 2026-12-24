@@ -145,17 +145,21 @@ app.post('/api/ai/nutrition-estimate', async (req, res) => {
     }
 
     const ai = getAiClient();
-    const prompt = `Analise esta refeição em português do Brasil e estime calorias e macronutrientes de forma realista (referência TACO/TBCA).
-Refeição (${String(mealType || 'geral')}): "${mealText.trim()}"
-Contexto do usuário: ${String(userContext || 'Não informado')}
+    const prompt = `Estime calorias e macros (em pt-BR, porções realistas) para:
+Tipo: ${String(mealType || 'geral')}
+Refeição: "${mealText.trim()}"
+Contexto: ${String(userContext || 'Não informado').slice(0, 320)}
 
-Retorne exclusivamente JSON válido seguindo o schema. Em estimationNote, explique claramente que os valores são estimativas aproximadas e dependem de marcas, modo de preparo e pesagem exata.`;
+Responda apenas JSON válido. Em "suggestion", dê 1 dica prática e curta (máx. 2 frases) para complementar ou equilibrar a refeição conforme o objetivo e metas restantes.`;
 
     const interaction = await ai.interactions.create({
       model: 'gemini-helium',
       input: prompt,
       system_instruction:
-        'Você é um especialista em nutrição esportiva brasileira. Responda apenas em português do Brasil com estimativas conservadoras e realistas. Nunca trate estimativas como valores exatos.',
+        'Nutricionista esportivo brasileiro. Estime calorias/macros de forma realista e concisa em português do Brasil, sem avisos longos.',
+      generation_config: {
+        thinking_level: 'low',
+      },
       store: false,
       response_format: {
         type: 'text',
@@ -183,25 +187,23 @@ Retorne exclusivamente JSON válido seguindo o schema. Em estimationNote, expliq
             totalProteinG: { type: 'number' },
             totalCarbsG: { type: 'number' },
             totalFatsG: { type: 'number' },
-            estimationNote: { type: 'string' },
             suggestion: { type: 'string' },
           },
-          required: [
-            'title',
-            'items',
-            'totalCalories',
-            'totalProteinG',
-            'totalCarbsG',
-            'totalFatsG',
-            'estimationNote',
-            'suggestion',
-          ],
+          required: ['title', 'items', 'totalCalories', 'totalProteinG', 'totalCarbsG', 'totalFatsG', 'suggestion'],
         },
       },
     });
 
     const parsed = JSON.parse(interaction.output_text?.trim() || '{}');
-    res.json(parsed);
+    res.json({
+      title: typeof parsed.title === 'string' ? parsed.title : 'Refeição',
+      items: Array.isArray(parsed.items) ? parsed.items : [],
+      totalCalories: Number(parsed.totalCalories) || 0,
+      totalProteinG: Number(parsed.totalProteinG) || 0,
+      totalCarbsG: Number(parsed.totalCarbsG) || 0,
+      totalFatsG: Number(parsed.totalFatsG) || 0,
+      suggestion: typeof parsed.suggestion === 'string' ? parsed.suggestion : '',
+    });
   } catch (err) {
     console.error('nutrition-estimate error:', err);
     const safe = getSafeErrorMessage(err);
@@ -397,7 +399,7 @@ REGRAS FUNDAMENTAIS:
 3. Compreenda registros naturais como "Comi 200 g de arroz e 150 g de frango", "Bebi 500 ml de água", "Hoje treinei peito, ombro e tríceps", "Estou há duas semanas sem treinar", "Meu peso caiu de 75 kg para 72 kg" ou registros de glicemia.
 4. Ao detectar uma ação registrável na mensagem do usuário, preencha o campo "detectedAction" no JSON para o aplicativo salvar automaticamente no histórico (apenas quando o usuário realmente informar o dado!).
    - Se for peso corporal: type = "weight", weightKg = número.
-   - Se for refeição: type = "meal", mealType ("cafe"|"almoco"|"lanche"|"jantar"|"ceia"|"extra"), title, calories, proteinG, carbsG, fatsG (estimativas aproximadas!).
+   - Se for refeição: type = "meal", mealType ("cafe"|"lanche_manha"|"almoco"|"lanche"|"jantar"|"ceia"|"extra"), title, calories, proteinG, carbsG, fatsG (estimativas aproximadas!).
    - Se for água ingerida: type = "water", waterMl = volume em mililitros a adicionar hoje (ex: "2 copos" ≈ 500, "1 garrafinha" ≈ 500, "1 litro" = 1000).
    - Se for treino realizado (com ou sem séries detalhadas): type = "workout", title, muscleGroups, durationMin, estimatedKcal, e se o usuário citar exercícios/cargas/reps (ex: "supino 80kg x 8, 80kg x 7"), preencha também "sets" (uma entrada por série!).
    - Se o usuário relatar apenas séries realizadas (ex: "fiz supino reto 3x8 com 80kg RPE 8"): type = "sets", sets = [{ exerciseName, muscleGroup, weightKg, reps, rpe?, toFailure? }].
@@ -455,7 +457,7 @@ NOVA MENSAGEM DO USUÁRIO:
                   required: ['dailyCalories', 'dailyProteinG', 'dailyCarbsG', 'dailyFatsG'],
                 },
                 title: { type: 'string' },
-                mealType: { type: 'string', enum: ['cafe', 'almoco', 'lanche', 'jantar', 'ceia', 'extra'] },
+                mealType: { type: 'string', enum: ['cafe', 'lanche_manha', 'almoco', 'lanche', 'jantar', 'ceia', 'extra'] },
                 calories: { type: 'number' },
                 proteinG: { type: 'number' },
                 carbsG: { type: 'number' },

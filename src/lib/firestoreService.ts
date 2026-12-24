@@ -496,13 +496,19 @@ export async function addMeal(
 export async function updateMeal(
   uid: string,
   mealId: string,
-  patch: Partial<Pick<MealEntry, 'title' | 'totalCalories' | 'totalProteinG' | 'totalCarbsG' | 'totalFatsG' | 'isEstimated' | 'description'>>,
+  patch: Partial<
+    Pick<
+      MealEntry,
+      'title' | 'totalCalories' | 'totalProteinG' | 'totalCarbsG' | 'totalFatsG' | 'isEstimated' | 'description' | 'itemsSummary'
+    >
+  >,
 ): Promise<void> {
   const path = `users/${uid}/meals/${mealId}`;
   try {
     const cleanPatch: Record<string, unknown> = { updatedAt: serverTimestamp() };
     if (patch.title !== undefined) cleanPatch.title = cleanStr(patch.title, 120) || 'Refeição';
     if (patch.description !== undefined) cleanPatch.description = cleanStr(patch.description, 600);
+    if (patch.itemsSummary !== undefined) cleanPatch.itemsSummary = cleanStr(patch.itemsSummary, 1200);
     if (patch.totalCalories !== undefined) cleanPatch.totalCalories = clampNum(patch.totalCalories, 0, 10000, 0);
     if (patch.totalProteinG !== undefined) cleanPatch.totalProteinG = clampNum(patch.totalProteinG, 0, 500, 0);
     if (patch.totalCarbsG !== undefined) cleanPatch.totalCarbsG = clampNum(patch.totalCarbsG, 0, 1000, 0);
