@@ -124,8 +124,19 @@ async function postJson<T>(path: string, body: unknown): Promise<T> {
         : 'Erro ao comunicar com o servidor de IA.',
     );
   }
-  const data = await res.json().catch(() => ({}));
+  const contentType = res.headers.get('content-type') || '';
+  if (isCapacitorNative() && (res.redirected || (res.ok && !contentType.includes('application/json')))) {
+    throw new Error(
+      'A URL configurada em Perfil > Servidor de IA exige login no navegador ou não é o servidor publicado. Publique o app e use a URL final HTTPS.',
+    );
+  }
+  const data = contentType.includes('application/json') ? await res.json().catch(() => ({})) : {};
   if (!res.ok) {
+    if (isCapacitorNative() && res.status === 404) {
+      throw new Error(
+        'Servidor de IA não encontrado (404) nessa URL. Publique o app e atualize o endereço em Perfil > Servidor de IA.',
+      );
+    }
     throw new Error(data?.error || 'Erro ao comunicar com o servidor de IA.');
   }
   return data as T;

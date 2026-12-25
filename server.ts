@@ -131,8 +131,8 @@ type InteractionRequest = Omit<Parameters<GoogleGenAI['interactions']['create']>
 async function runAiInteraction(
   ai: GoogleGenAI,
   request: InteractionRequest,
-  primaryModel: string = 'gemini-helium',
-  fallbackModel: string = 'gemini-3.5-flash-lite',
+  primaryModel: string = 'gemini-3.5-flash-lite',
+  fallbackModel: string = 'gemini-helium',
 ): Promise<{ output_text?: string }> {
   const candidates = [primaryModel, fallbackModel].filter((m, idx, arr) => m && arr.indexOf(m) === idx);
   const now = Date.now();
