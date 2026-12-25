@@ -735,6 +735,25 @@ export async function addChatMessage(
   }
 }
 
+export async function clearChatMessages(uid: string): Promise<void> {
+  const path = `users/${uid}/chatMessages`;
+  try {
+    const q = query(collection(db, path), where('ownerId', '==', uid), limit(500));
+    const snap = await getDocs(q);
+    if (snap.empty) return;
+    const docs = snap.docs;
+    for (let i = 0; i < docs.length; i += 400) {
+      const batch = writeBatch(db);
+      for (const d of docs.slice(i, i + 400)) {
+        batch.delete(d.ref);
+      }
+      await batch.commit();
+    }
+  } catch (err) {
+    handleFirestoreError(err, OperationType.DELETE, path);
+  }
+}
+
 // --- AI Structured Memories ---
 export async function listAiMemories(uid: string): Promise<AiMemoryItem[]> {
   const path = `users/${uid}/aiMemories`;

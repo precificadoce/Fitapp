@@ -59,7 +59,6 @@ export function NutritionView({
   const [editProtein, setEditProtein] = useState(0);
   const [editCarbs, setEditCarbs] = useState(0);
   const [editFats, setEditFats] = useState(0);
-  const [editTitle, setEditTitle] = useState('');
   const [saving, setSaving] = useState(false);
 
   // Existing meal inline edit (food description + AI recalc, optional manual macro override)
@@ -160,8 +159,6 @@ export function NutritionView({
       const ctx = `${labelCtx}Objetivo: ${profile.goal}. Preferências: ${profile.foodPreferences || 'nenhuma'}. Restante hoje: ${kcalLeft} kcal, ${Math.max(0, targetProt - totals.prot)}g proteína.`;
       const res = await estimateMealWithAi(mealText.trim(), mealType, ctx);
       setDraft(res);
-      const fallbackTitle = mealType === 'extra' && customMealLabel.trim() ? customMealLabel.trim() : MEAL_TYPE_LABELS[mealType];
-      setEditTitle(res.title || fallbackTitle);
       setEditCalories(Math.round(res.totalCalories || 0));
       setEditProtein(Math.round(res.totalProteinG || 0));
       setEditCarbs(Math.round(res.totalCarbsG || 0));
@@ -176,24 +173,25 @@ export function NutritionView({
   const handleSaveDraft = async () => {
     setSaving(true);
     try {
+      const foodText = mealText.trim();
       const customLabel = mealType === 'extra' ? customMealLabel.trim() : '';
-      const baseTitle = editTitle.trim() || customLabel || MEAL_TYPE_LABELS[mealType];
+      const rawTitle = foodText || customLabel || MEAL_TYPE_LABELS[mealType];
       const finalTitle =
-        customLabel && !baseTitle.toLowerCase().includes(customLabel.toLowerCase())
-          ? `${customLabel}: ${baseTitle}`
-          : baseTitle;
+        customLabel && !rawTitle.toLowerCase().includes(customLabel.toLowerCase())
+          ? `${customLabel}: ${rawTitle}`
+          : rawTitle;
       await onAddMeal({
         date: selectedDate,
         mealType,
         title: finalTitle.slice(0, 120),
-        description: mealText.trim(),
+        description: foodText,
         totalCalories: editCalories,
         totalProteinG: editProtein,
         totalCarbsG: editCarbs,
         totalFatsG: editFats,
         isEstimated: true,
         estimationNote: '',
-        itemsSummary: draft?.items.map((i) => `${i.name} (${i.quantity})`).join(', ') || mealText.trim(),
+        itemsSummary: draft?.items.map((i) => `${i.name} (${i.quantity})`).join(', ') || foodText,
       });
       setDraft(null);
       setMealText('');
@@ -219,7 +217,7 @@ export function NutritionView({
       const ctx = `Objetivo: ${profile.goal}. Preferências: ${profile.foodPreferences || 'nenhuma'}. Restante hoje (sem esta refeição): ${Math.max(0, Math.round(targetKcal - otherTotals.cal))} kcal, ${Math.max(0, Math.round(targetProt - otherTotals.prot))}g proteína.`;
       const res = await estimateMealWithAi(cleaned, meal.mealType, ctx);
       await onUpdateMeal(meal.id, {
-        title: (res.title || meal.title || MEAL_TYPE_LABELS[meal.mealType]).slice(0, 120),
+        title: cleaned.slice(0, 120),
         description: cleaned,
         itemsSummary: res.items.map((i) => `${i.name} (${i.quantity})`).join(', ') || cleaned,
         totalCalories: Math.round(res.totalCalories || 0),
@@ -470,14 +468,13 @@ export function NutritionView({
           {draft && (
             <div className="bg-elevated rounded-2xl p-4 border border-accent-2/30 space-y-3">
               <div className="flex items-start justify-between gap-3">
-                <div className="flex-1">
-                  <label className="text-xs text-ink-muted">Título da refeição</label>
-                  <input className={inputCls} value={editTitle} onChange={(e) => setEditTitle(e.target.value)} />
-                </div>
+                <p className="text-sm font-semibold text-ink leading-snug flex-1 min-w-0">
+                  {mealText.trim() || MEAL_TYPE_LABELS[mealType]}
+                </p>
                 <button
                   type="button"
                   onClick={() => setDraft(null)}
-                  className="p-1.5 text-ink-faint hover:text-ink mt-4"
+                  className="p-1 text-ink-faint hover:text-ink shrink-0"
                   aria-label="Descartar rascunho"
                 >
                   <X className="w-4 h-4" />

@@ -40,6 +40,7 @@ import {
   deleteGlucoseLog,
   listChatMessages,
   addChatMessage,
+  clearChatMessages,
   listAiMemories,
   addAiMemory,
   deleteAiMemory,
@@ -1044,6 +1045,12 @@ function FittrackApp() {
                 const id = await addChatMessage(uid, input);
                 setChatMessages(await listChatMessages(uid));
                 return id;
+              }}
+              onClearChatMessages={async () => {
+                setChatMessages([]);
+                if (canUseCloud) {
+                  await clearChatMessages(uid);
+                }
               }}
               onAddMemory={async (input) => {
                 if (!canUseCloud) {

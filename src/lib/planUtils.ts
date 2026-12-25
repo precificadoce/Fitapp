@@ -310,6 +310,7 @@ export interface ParsedPlanExercise {
   restSec: number;
   muscleGroup: string;
   details: string;
+  technique?: string;
 }
 
 export interface ParsedPlanDay {
@@ -406,6 +407,19 @@ export function parsePlanWorkoutDays(scheduleText: string): ParsedPlanDay[] {
           restSec = Math.max(15, Math.min(600, Math.round(restSec)));
         }
 
+        let technique: string | undefined;
+        const dashMatch = prescription.match(/[—–]\s*([^()]+?)(?:\s*\(|$)/);
+        if (dashMatch && dashMatch[1].trim().length >= 2 && dashMatch[1].trim().length <= 40) {
+          technique = dashMatch[1].trim();
+        } else {
+          const techKeyword = prescription.match(
+            /\b(rest[\s-]*pause|drop[\s-]*set|bi[\s-]*set|tri[\s-]*set|super[\s-]*set|myo[\s-]*reps?|isometria|pir[âa]mide|fst[\s-]*7|cluster\s*set)\b/i,
+          );
+          if (techKeyword) {
+            technique = techKeyword[1];
+          }
+        }
+
         const muscleFromName = inferMuscleGroup(name);
         const muscleGroup =
           /peito|costas|ombro|b[ií]ceps|tr[ií]ceps|perna|gl[uú]teo|abd/i.test(name) || muscleFromName !== 'Peito'
@@ -422,6 +436,7 @@ export function parsePlanWorkoutDays(scheduleText: string): ParsedPlanDay[] {
           restSec,
           muscleGroup,
           details: prescription,
+          ...(technique ? { technique } : {}),
         };
       })
       .filter((ex): ex is ParsedPlanExercise => ex !== null);

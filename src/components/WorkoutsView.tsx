@@ -35,6 +35,7 @@ import {
   type PlanTimelineItem,
 } from '../lib/planUtils';
 import { AreaLineChart, MuscleAnatomySvg } from './Charts';
+import { CustomWorkoutBuilder } from './CustomWorkoutBuilder';
 
 interface WorkoutsViewProps {
   profile: UserProfile;
@@ -94,6 +95,7 @@ export function WorkoutsView({
   const [analysisError, setAnalysisError] = useState('');
 
   const [splitType, setSplitType] = useState(profile.activeSplit || 'ABC');
+  const [builderMode, setBuilderMode] = useState<'ai' | 'custom'>('ai');
   const [planMode, setPlanMode] = useState<'single' | 'annual'>('annual');
   const [durationWeeks, setDurationWeeks] = useState(12);
   const [breakNote, setBreakNote] = useState('');
@@ -689,7 +691,7 @@ export function WorkoutsView({
         <div className="flex items-center gap-1 p-1 bg-surface rounded-xl border border-line shrink-0">
           {[
             { id: 'logger' as const, label: 'Séries' },
-            { id: 'programs' as const, label: 'Programas IA' },
+            { id: 'programs' as const, label: 'Planos / IA' },
           ].map((t) => (
             <button
               key={t.id}
@@ -853,9 +855,10 @@ export function WorkoutsView({
                         <p className={`text-xs font-semibold truncate ${isDone && !isCurrent ? 'line-through text-ink-muted' : ''}`}>
                           {ex.name}
                         </p>
-                        <p className="text-[11px] font-mono tabular-nums text-ink-muted">
+                        <p className="text-[11px] font-mono tabular-nums text-ink-muted truncate">
                           {Math.min(doneSets, ex.targetSets)}/{ex.targetSets} séries
                           {ex.targetRepsLabel ? ` · ${ex.targetRepsLabel}` : ''}
+                          {ex.technique ? ` · ${ex.technique}` : ''}
                         </p>
                       </div>
                     </button>
@@ -889,6 +892,7 @@ export function WorkoutsView({
                     <p className="text-xs text-[#D5DCE6] mt-0.5 font-mono tabular-nums">
                       Meta: {currentPlanExercise.targetSets} séries
                       {currentPlanExercise.targetRepsLabel ? ` × ${currentPlanExercise.targetRepsLabel}` : ''}
+                      {currentPlanExercise.technique ? ` · ${currentPlanExercise.technique}` : ''}
                     </p>
                   )}
                 </div>
@@ -1088,10 +1092,20 @@ export function WorkoutsView({
                       );
                     })}
                   </div>
-                  {currentPlanExercise.targetRepsLabel && (
+                  {(currentPlanExercise.targetRepsLabel || currentPlanExercise.technique) && (
                     <p className="text-xs text-ink-muted">
-                      Alvo: <span className="font-mono text-ink">{currentPlanExercise.targetRepsLabel}</span>
-                      {' · '}Descanso: <span className="font-mono text-ink">{currentPlanExercise.restSec}s</span>
+                      {currentPlanExercise.targetRepsLabel ? (
+                        <>
+                          Alvo: <span className="font-mono text-ink">{currentPlanExercise.targetRepsLabel}</span>
+                          {' · '}
+                        </>
+                      ) : null}
+                      Descanso: <span className="font-mono text-ink">{currentPlanExercise.restSec}s</span>
+                      {currentPlanExercise.technique ? (
+                        <>
+                          {' · '}Técnica: <span className="font-semibold text-accent-2">{currentPlanExercise.technique}</span>
+                        </>
+                      ) : null}
                     </p>
                   )}
                 </div>
@@ -1229,106 +1243,167 @@ export function WorkoutsView({
       {subTab === 'programs' && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
           <div className="lg:col-span-5 bg-surface rounded-3xl p-5 border border-line space-y-4">
-            <div className="space-y-1">
-              <p className="text-xs font-semibold text-accent inline-flex items-center gap-1.5">
-                <Sparkles className="w-3.5 h-3.5" /> Personal Trainer IA
-              </p>
-              <h3 className="text-lg font-bold">Montar plano estruturado</h3>
-              <p className="text-xs text-ink-muted leading-relaxed">
-                Gere um ciclo anual em fases sequenciais por semanas ou apenas uma fase nova.
-              </p>
-            </div>
-
-            <div className="grid grid-cols-2 gap-2 p-1 bg-elevated rounded-xl">
+            <div className="grid grid-cols-2 gap-1.5 p-1 bg-elevated rounded-xl">
               <button
                 type="button"
-                onClick={() => setPlanMode('annual')}
-                className={`py-2 px-2 rounded-lg text-xs font-bold transition ${
-                  planMode === 'annual' ? 'bg-accent text-accent-ink' : 'text-ink-muted hover:text-ink'
+                onClick={() => setBuilderMode('ai')}
+                className={`py-2 px-2 rounded-lg text-xs font-bold inline-flex items-center justify-center gap-1.5 transition ${
+                  builderMode === 'ai' ? 'bg-accent text-accent-ink' : 'text-ink-muted hover:text-ink'
                 }`}
               >
-                Plano anual (4 fases)
+                <Sparkles className="w-3.5 h-3.5" />
+                Montar com IA
               </button>
               <button
                 type="button"
-                onClick={() => setPlanMode('single')}
-                className={`py-2 px-2 rounded-lg text-xs font-bold transition ${
-                  planMode === 'single' ? 'bg-accent text-accent-ink' : 'text-ink-muted hover:text-ink'
+                onClick={() => setBuilderMode('custom')}
+                className={`py-2 px-2 rounded-lg text-xs font-bold inline-flex items-center justify-center gap-1.5 transition ${
+                  builderMode === 'custom' ? 'bg-accent text-accent-ink' : 'text-ink-muted hover:text-ink'
                 }`}
               >
-                Fase única
+                <Dumbbell className="w-3.5 h-3.5" />
+                Criar meu treino
               </button>
             </div>
 
-            <div className="space-y-2">
-              <label className="text-xs text-ink-muted">Divisão de treinamento</label>
-              <div className="grid grid-cols-3 gap-2">
-                {SPLIT_OPTIONS.map((sp) => (
-                  <button
-                    key={sp}
-                    type="button"
-                    onClick={() => setSplitType(sp)}
-                    className={`py-2 px-2.5 rounded-xl text-xs font-semibold border transition whitespace-nowrap ${
-                      splitType === sp
-                        ? 'bg-accent text-accent-ink border-accent'
-                        : 'bg-elevated text-ink-soft border-line'
-                    }`}
-                  >
-                    {sp}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            {planMode === 'single' && (
-              <div className="space-y-1">
-                <label className="text-xs text-ink-muted">Duração da fase (semanas)</label>
-                <input
-                  type="number"
-                  min={2}
-                  max={52}
-                  className={`${inputCls} font-mono tabular-nums`}
-                  value={durationWeeks}
-                  onChange={(e) => setDurationWeeks(Number(e.target.value))}
+            {builderMode === 'custom' ? (
+              <div className="space-y-3">
+                <div className="space-y-1">
+                  <h3 className="text-lg font-bold">Criar treino personalizado</h3>
+                  <p className="text-xs text-ink-muted leading-relaxed">
+                    Escolha exercícios, séries, repetições, descanso, tempo total e técnicas como Rest-Pause, Drop-Set e outras.
+                  </p>
+                </div>
+                <CustomWorkoutBuilder
+                  muscleGroups={MUSCLE_GROUPS}
+                  onSave={async (custom) => {
+                    const nextOrder = plans.reduce((max, p) => Math.max(max, p.phaseOrder || 0), 0) + 1;
+                    const makeActive = custom.activateNow || !timeline.active;
+                    const newId = await onAddPlan({
+                      name: custom.name,
+                      splitType: custom.splitType,
+                      goal: profile.goal,
+                      summary: custom.summary,
+                      scheduleText: custom.scheduleText,
+                      deloadNote: custom.deloadNote,
+                      durationWeeks: custom.durationWeeks,
+                      phaseOrder: nextOrder,
+                      startDate: makeActive ? today : undefined,
+                      planStatus: makeActive ? 'active' : 'upcoming',
+                      isActive: makeActive,
+                    });
+                    if (custom.activateNow && newId) {
+                      await onActivatePlan(newId);
+                      initializedPlanRef.current = '';
+                      setSubTab('logger');
+                    }
+                  }}
                 />
               </div>
+            ) : (
+              <>
+                <div className="space-y-1">
+                  <p className="text-xs font-semibold text-accent inline-flex items-center gap-1.5">
+                    <Sparkles className="w-3.5 h-3.5" /> Personal Trainer IA
+                  </p>
+                  <h3 className="text-lg font-bold">Montar plano estruturado</h3>
+                  <p className="text-xs text-ink-muted leading-relaxed">
+                    Gere um ciclo anual em fases sequenciais por semanas ou apenas uma fase nova.
+                  </p>
+                </div>
+
+                <div className="grid grid-cols-2 gap-2 p-1 bg-elevated rounded-xl">
+                  <button
+                    type="button"
+                    onClick={() => setPlanMode('annual')}
+                    className={`py-2 px-2 rounded-lg text-xs font-bold transition ${
+                      planMode === 'annual' ? 'bg-accent text-accent-ink' : 'text-ink-muted hover:text-ink'
+                    }`}
+                  >
+                    Plano anual (4 fases)
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setPlanMode('single')}
+                    className={`py-2 px-2 rounded-lg text-xs font-bold transition ${
+                      planMode === 'single' ? 'bg-accent text-accent-ink' : 'text-ink-muted hover:text-ink'
+                    }`}
+                  >
+                    Fase única
+                  </button>
+                </div>
+
+                <div className="space-y-2">
+                  <label className="text-xs text-ink-muted">Divisão de treinamento</label>
+                  <div className="grid grid-cols-3 gap-2">
+                    {SPLIT_OPTIONS.map((sp) => (
+                      <button
+                        key={sp}
+                        type="button"
+                        onClick={() => setSplitType(sp)}
+                        className={`py-2 px-2.5 rounded-xl text-xs font-semibold border transition whitespace-nowrap ${
+                          splitType === sp
+                            ? 'bg-accent text-accent-ink border-accent'
+                            : 'bg-elevated text-ink-soft border-line'
+                        }`}
+                      >
+                        {sp}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                {planMode === 'single' && (
+                  <div className="space-y-1">
+                    <label className="text-xs text-ink-muted">Duração da fase (semanas)</label>
+                    <input
+                      type="number"
+                      min={2}
+                      max={52}
+                      className={`${inputCls} font-mono tabular-nums`}
+                      value={durationWeeks}
+                      onChange={(e) => setDurationWeeks(Number(e.target.value))}
+                    />
+                  </div>
+                )}
+
+                <div className="space-y-1">
+                  <label className="text-xs text-ink-muted">Pausa recente ou observação (opcional)</label>
+                  <textarea
+                    rows={3}
+                    className={inputCls}
+                    placeholder="Ex: Foco em hipertrofia sustentável com 3x/semana e deload a cada 6 semanas."
+                    value={breakNote}
+                    onChange={(e) => setBreakNote(e.target.value)}
+                    maxLength={300}
+                  />
+                </div>
+
+                {planError && <p className="text-xs text-[#FF8A8A]">{planError}</p>}
+
+                <button
+                  type="button"
+                  onClick={handleGeneratePlan}
+                  disabled={!isOnline || generatingPlan}
+                  className="w-full h-11 rounded-2xl bg-accent text-accent-ink font-bold text-sm flex items-center justify-center gap-2 hover:brightness-105 transition disabled:opacity-60"
+                >
+                  {!isOnline ? (
+                    <WifiOff className="w-4 h-4" />
+                  ) : generatingPlan ? (
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                  ) : (
+                    <Sparkles className="w-4 h-4" />
+                  )}
+                  {!isOnline
+                    ? 'Conecte à internet para gerar com IA'
+                    : generatingPlan
+                      ? 'Montando seu plano...'
+                      : planMode === 'annual'
+                        ? `Gerar plano anual ${splitType}`
+                        : `Gerar fase ${splitType} (${durationWeeks} sem.)`}
+                </button>
+              </>
             )}
-
-            <div className="space-y-1">
-              <label className="text-xs text-ink-muted">Pausa recente ou observação (opcional)</label>
-              <textarea
-                rows={3}
-                className={inputCls}
-                placeholder="Ex: Foco em hipertrofia sustentável com 3x/semana e deload a cada 6 semanas."
-                value={breakNote}
-                onChange={(e) => setBreakNote(e.target.value)}
-                maxLength={300}
-              />
-            </div>
-
-            {planError && <p className="text-xs text-[#FF8A8A]">{planError}</p>}
-
-            <button
-              type="button"
-              onClick={handleGeneratePlan}
-              disabled={!isOnline || generatingPlan}
-              className="w-full h-11 rounded-2xl bg-accent text-accent-ink font-bold text-sm flex items-center justify-center gap-2 hover:brightness-105 transition disabled:opacity-60"
-            >
-              {!isOnline ? (
-                <WifiOff className="w-4 h-4" />
-              ) : generatingPlan ? (
-                <Loader2 className="w-4 h-4 animate-spin" />
-              ) : (
-                <Sparkles className="w-4 h-4" />
-              )}
-              {!isOnline
-                ? 'Conecte à internet para gerar com IA'
-                : generatingPlan
-                  ? 'Montando seu plano...'
-                  : planMode === 'annual'
-                    ? `Gerar plano anual ${splitType}`
-                    : `Gerar fase ${splitType} (${durationWeeks} sem.)`}
-            </button>
           </div>
 
           <div className="lg:col-span-7 space-y-5">

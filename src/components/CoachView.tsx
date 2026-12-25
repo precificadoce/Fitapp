@@ -31,6 +31,7 @@ interface CoachViewProps {
   bodyLogs: BodyLog[];
   glucoseLogs: GlucoseLog[];
   onAddChatMessage: (input: Omit<ChatMessage, 'id' | 'ownerId' | 'createdAt'>) => Promise<string>;
+  onClearChatMessages: () => Promise<void>;
   onAddMemory: (input: Omit<AiMemoryItem, 'id' | 'ownerId' | 'createdAt' | 'updatedAt'>) => Promise<string>;
   onDeleteMemory: (id: string) => Promise<void>;
   onAddMeal: (input: Omit<MealEntry, 'id' | 'ownerId' | 'createdAt' | 'updatedAt'>) => Promise<string>;
@@ -195,6 +196,7 @@ export function CoachView({
   bodyLogs,
   glucoseLogs,
   onAddChatMessage,
+  onClearChatMessages,
   onAddMemory,
   onDeleteMemory,
   onAddMeal,
@@ -209,6 +211,8 @@ export function CoachView({
   const [sending, setSending] = useState(false);
   const [error, setError] = useState('');
   const [memoryOpen, setMemoryOpen] = useState(false);
+  const [confirmClear, setConfirmClear] = useState(false);
+  const [clearing, setClearing] = useState(false);
   const [newFact, setNewFact] = useState('');
   const [newCategory, setNewCategory] = useState<MemoryCategory>('rotina');
   const endRef = useRef<HTMLDivElement | null>(null);
@@ -451,6 +455,18 @@ export function CoachView({
                 Avaliar séries
               </button>
             )}
+            {messages.length > 0 && (
+              <button
+                type="button"
+                onClick={() => setConfirmClear((v) => !v)}
+                disabled={sending || clearing}
+                className="p-2 rounded-xl bg-elevated border border-line text-ink-muted hover:text-[#FF5C5C] hover:border-[#FF5C5C]/40 transition disabled:opacity-50"
+                aria-label="Apagar conversa"
+                title="Apagar conversa"
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+              </button>
+            )}
             <button
               type="button"
               onClick={() => setMemoryOpen(true)}
@@ -465,6 +481,44 @@ export function CoachView({
             </button>
           </div>
         </div>
+
+        {confirmClear && (
+          <div className="px-4 py-2.5 bg-elevated border-b border-line flex flex-wrap items-center justify-between gap-2 text-xs shrink-0">
+            <span className="text-ink-body">
+              Apagar toda a conversa? <span className="text-ink-muted">A memória salva continua intacta.</span>
+            </span>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setConfirmClear(false)}
+                disabled={clearing}
+                className="px-3 py-1.5 rounded-lg bg-surface border border-line text-ink-soft font-semibold hover:text-ink"
+              >
+                Cancelar
+              </button>
+              <button
+                type="button"
+                disabled={clearing}
+                onClick={async () => {
+                  setClearing(true);
+                  setError('');
+                  try {
+                    await onClearChatMessages();
+                    setConfirmClear(false);
+                  } catch (err) {
+                    setError(err instanceof Error ? err.message : 'Erro ao apagar conversa.');
+                  } finally {
+                    setClearing(false);
+                  }
+                }}
+                className="px-3 py-1.5 rounded-lg bg-[#FF5C5C] text-white font-bold inline-flex items-center gap-1.5 disabled:opacity-60"
+              >
+                {clearing ? <Loader2 className="w-3 h-3 animate-spin" /> : <Trash2 className="w-3 h-3" />}
+                Apagar
+              </button>
+            </div>
+          </div>
+        )}
 
         {!isOnline && (
           <div className="px-4 py-2.5 bg-accent-2/15 border-b border-accent-2/30 flex items-center gap-2 text-xs text-ink-body shrink-0">
