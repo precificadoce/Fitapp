@@ -19,6 +19,7 @@ import {
   X,
   ArrowRight,
   Trophy,
+  Edit3,
 } from 'lucide-react';
 import type { MacroTargets, UserProfile, WorkoutPlan, WorkoutSession, WorkoutSet } from '../types';
 import { getMuscleHeroImage, getTodayIso } from '../types';
@@ -36,6 +37,8 @@ import {
 } from '../lib/planUtils';
 import { AreaLineChart, MuscleAnatomySvg } from './Charts';
 import { CustomWorkoutBuilder } from './CustomWorkoutBuilder';
+import { ExerciseAnimation } from './ExerciseAnimation';
+import { getExercisesForMuscle } from '../lib/exerciseCatalog';
 
 interface WorkoutsViewProps {
   profile: UserProfile;
@@ -50,7 +53,12 @@ interface WorkoutsViewProps {
   onAddPlan: (input: Omit<WorkoutPlan, 'id' | 'ownerId' | 'createdAt' | 'updatedAt'>) => Promise<string>;
   onUpdatePlan: (
     id: string,
-    patch: Partial<Pick<WorkoutPlan, 'durationWeeks' | 'phaseOrder' | 'startDate' | 'planStatus' | 'isActive'>>,
+    patch: Partial<
+      Pick<
+        WorkoutPlan,
+        'name' | 'splitType' | 'summary' | 'scheduleText' | 'deloadNote' | 'durationWeeks' | 'phaseOrder' | 'startDate' | 'planStatus' | 'isActive'
+      >
+    >,
   ) => Promise<void>;
   onActivatePlan: (id: string) => Promise<void>;
   onDeletePlan: (id: string) => Promise<void>;
@@ -96,6 +104,7 @@ export function WorkoutsView({
 
   const [splitType, setSplitType] = useState(profile.activeSplit || 'ABC');
   const [builderMode, setBuilderMode] = useState<'ai' | 'custom'>('ai');
+  const [editingPlan, setEditingPlan] = useState<WorkoutPlan | null>(null);
   const [planMode, setPlanMode] = useState<'single' | 'annual'>('annual');
   const [durationWeeks, setDurationWeeks] = useState(12);
   const [breakNote, setBreakNote] = useState('');
@@ -104,6 +113,7 @@ export function WorkoutsView({
   const [expandedPlans, setExpandedPlans] = useState<Record<string, boolean>>({});
   const [editingPlanWeeksId, setEditingPlanWeeksId] = useState<string | null>(null);
   const [planWeeksDraft, setPlanWeeksDraft] = useState(12);
+  const builderCardRef = useRef<HTMLDivElement | null>(null);
 
   const [selectedDayId, setSelectedDayId] = useState<string>('');
   const [completionBanner, setCompletionBanner] = useState<{
@@ -499,14 +509,34 @@ export function WorkoutsView({
             </p>
           </div>
 
-          <button
-            type="button"
-            onClick={() => onDeletePlan(p.id)}
-            className="p-2 text-ink-faint hover:text-[#FF5C5C] transition shrink-0"
-            aria-label="Excluir programa"
-          >
-            <Trash2 className="w-4 h-4" />
-          </button>
+          <div className="flex items-center gap-1 shrink-0">
+            <button
+              type="button"
+              onClick={() => {
+                setEditingPlan(p);
+                setBuilderMode('custom');
+                setTimeout(() => {
+                  builderCardRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                }, 60);
+              }}
+              className="p-2 text-ink-faint hover:text-accent transition"
+              aria-label="Editar plano"
+              title="Editar exercícios e treinos deste plano"
+            >
+              <Edit3 className="w-4 h-4" />
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                if (editingPlan?.id === p.id) setEditingPlan(null);
+                onDeletePlan(p.id);
+              }}
+              className="p-2 text-ink-faint hover:text-[#FF5C5C] transition"
+              aria-label="Excluir programa"
+            >
+              <Trash2 className="w-4 h-4" />
+            </button>
+          </div>
         </div>
 
         {/* Active Week Progress Bar */}
@@ -1113,17 +1143,6 @@ export function WorkoutsView({
 
               <div className="space-y-3">
                 <div className="space-y-1">
-                  <label className="text-xs text-ink-muted">Exercício</label>
-                  <input
-                    className={inputCls}
-                    value={exerciseName}
-                    onChange={(e) => setExerciseName(e.target.value)}
-                    placeholder="Ex: Supino reto"
-                    maxLength={100}
-                    required
-                  />
-                </div>
-                <div className="space-y-1">
                   <label className="text-xs text-ink-muted">Grupo muscular</label>
                   <select className={inputCls} value={muscleGroup} onChange={(e) => setMuscleGroup(e.target.value)}>
                     {MUSCLE_GROUPS.map((m) => (
@@ -1132,6 +1151,34 @@ export function WorkoutsView({
                       </option>
                     ))}
                   </select>
+                </div>
+                <div className="space-y-1">
+                  <label className="text-xs text-ink-muted">Escolher exercício de {muscleGroup} (opcional)</label>
+                  <select
+                    className={inputCls}
+                    value={getExercisesForMuscle(muscleGroup).includes(exerciseName) ? exerciseName : ''}
+                    onChange={(e) => {
+                      if (e.target.value) setExerciseName(e.target.value);
+                    }}
+                  >
+                    <option value="">Selecionar da lista...</option>
+                    {getExercisesForMuscle(muscleGroup).map((ex) => (
+                      <option key={ex} value={ex}>
+                        {ex}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div className="space-y-1">
+                  <label className="text-xs text-ink-muted">Exercício (pode digitar ou editar)</label>
+                  <input
+                    className={inputCls}
+                    value={exerciseName}
+                    onChange={(e) => setExerciseName(e.target.value)}
+                    placeholder="Ex: Supino reto"
+                    maxLength={100}
+                    required
+                  />
                 </div>
                 <div className="grid grid-cols-2 gap-3">
                   <div className="space-y-1">
@@ -1223,15 +1270,28 @@ export function WorkoutsView({
               </button>
             </form>
 
-            {/* Muscle Anatomy Card (Screenshot 2 inspired) */}
-            <div className="bg-surface rounded-3xl p-5 border border-line flex items-center gap-4">
-              <MuscleAnatomySvg muscleGroup={muscleGroup} />
-              <div className="space-y-1.5 min-w-0">
-                <p className="text-xs font-semibold text-accent">Foco biomecânico</p>
-                <p className="text-sm font-bold">{muscleGroup}</p>
-                <p className="text-xs text-ink-muted leading-relaxed">
-                  Mantenha estabilidade escapular, amplitude controlada e aumente a carga apenas quando atingir o topo da faixa de repetições com boa técnica.
-                </p>
+            {/* Animated Exercise Movement + Muscle Anatomy Card */}
+            <div className="bg-surface rounded-3xl p-5 border border-line space-y-4">
+              <div className="flex items-center justify-between gap-4">
+                <div className="space-y-1.5 min-w-0">
+                  <p className="text-xs font-semibold text-accent">Execução animada</p>
+                  <p className="text-sm font-bold text-ink truncate">{exerciseName || muscleGroup}</p>
+                  <p className="text-xs text-ink-muted leading-relaxed">
+                    Controle a descida, mantenha postura estável e suba com firmeza.
+                  </p>
+                </div>
+                <ExerciseAnimation exerciseName={exerciseName} muscleGroup={muscleGroup} size="md" />
+              </div>
+
+              <div className="pt-3 border-t border-line flex items-center gap-4">
+                <MuscleAnatomySvg muscleGroup={muscleGroup} />
+                <div className="space-y-1 min-w-0">
+                  <p className="text-xs font-semibold text-accent-2">Músculo alvo</p>
+                  <p className="text-sm font-bold">{muscleGroup}</p>
+                  <p className="text-xs text-ink-muted leading-relaxed">
+                    Aumente a carga apenas ao atingir o topo das repetições com boa técnica.
+                  </p>
+                </div>
               </div>
             </div>
           </div>
@@ -1242,11 +1302,14 @@ export function WorkoutsView({
       {/* --- SUBTAB 2: AI TRAINER PROGRAMS & ANNUAL ROADMAP --- */}
       {subTab === 'programs' && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-          <div className="lg:col-span-5 bg-surface rounded-3xl p-5 border border-line space-y-4">
+          <div ref={builderCardRef} className="lg:col-span-5 bg-surface rounded-3xl p-5 border border-line space-y-4">
             <div className="grid grid-cols-2 gap-1.5 p-1 bg-elevated rounded-xl">
               <button
                 type="button"
-                onClick={() => setBuilderMode('ai')}
+                onClick={() => {
+                  setEditingPlan(null);
+                  setBuilderMode('ai');
+                }}
                 className={`py-2 px-2 rounded-lg text-xs font-bold inline-flex items-center justify-center gap-1.5 transition ${
                   builderMode === 'ai' ? 'bg-accent text-accent-ink' : 'text-ink-muted hover:text-ink'
                 }`}
@@ -1262,21 +1325,41 @@ export function WorkoutsView({
                 }`}
               >
                 <Dumbbell className="w-3.5 h-3.5" />
-                Criar meu treino
+                {editingPlan ? 'Editando treino' : 'Criar meu treino'}
               </button>
             </div>
 
             {builderMode === 'custom' ? (
               <div className="space-y-3">
                 <div className="space-y-1">
-                  <h3 className="text-lg font-bold">Criar treino personalizado</h3>
+                  <h3 className="text-lg font-bold">
+                    {editingPlan ? 'Editar plano de treino' : 'Criar treino personalizado'}
+                  </h3>
                   <p className="text-xs text-ink-muted leading-relaxed">
-                    Escolha exercícios, séries, repetições, descanso, tempo total e técnicas como Rest-Pause, Drop-Set e outras.
+                    {editingPlan
+                      ? 'Adicione exercícios que faltaram, altere séries, descanso ou técnicas e salve no mesmo plano.'
+                      : 'Escolha exercícios por categoria ou digite o nome, defina séries, repetições, descanso e técnicas.'}
                   </p>
                 </div>
                 <CustomWorkoutBuilder
+                  key={editingPlan?.id || 'new'}
                   muscleGroups={MUSCLE_GROUPS}
+                  initialPlan={editingPlan}
+                  onCancelEdit={() => setEditingPlan(null)}
                   onSave={async (custom) => {
+                    if (editingPlan) {
+                      await onUpdatePlan(editingPlan.id, {
+                        name: custom.name,
+                        splitType: custom.splitType,
+                        summary: custom.summary,
+                        scheduleText: custom.scheduleText,
+                        deloadNote: custom.deloadNote,
+                        durationWeeks: custom.durationWeeks,
+                      });
+                      setEditingPlan(null);
+                      initializedPlanRef.current = '';
+                      return;
+                    }
                     const nextOrder = plans.reduce((max, p) => Math.max(max, p.phaseOrder || 0), 0) + 1;
                     const makeActive = custom.activateNow || !timeline.active;
                     const newId = await onAddPlan({

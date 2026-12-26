@@ -279,6 +279,84 @@
   animation: check-bounce 0.48s cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
+/* Biomechanical exercise preview animations (offline-safe, theme-aware) */
+@keyframes ex-vertical-bob {
+  0%, 100% { transform: translateY(0px); }
+  50% { transform: translateY(-16px); }
+}
+@keyframes ex-vertical-bob-sm {
+  0%, 100% { transform: translateY(0px); }
+  50% { transform: translateY(-10px); }
+}
+@keyframes ex-pulldown {
+  0%, 100% { transform: translateY(0px); }
+  50% { transform: translateY(15px); }
+}
+@keyframes ex-row {
+  0%, 100% { transform: translateX(0px); }
+  50% { transform: translateX(-12px); }
+}
+@keyframes ex-squat-body {
+  0%, 100% { transform: translateY(0px); }
+  50% { transform: translateY(13px); }
+}
+@keyframes ex-swing-arm-r {
+  0%, 100% { transform: rotate(8deg); }
+  50% { transform: rotate(-72deg); }
+}
+@keyframes ex-swing-arm-l {
+  0%, 100% { transform: rotate(-8deg); }
+  50% { transform: rotate(72deg); }
+}
+@keyframes ex-curl {
+  0%, 100% { transform: rotate(10deg); }
+  50% { transform: rotate(-108deg); }
+}
+@keyframes ex-triceps {
+  0%, 100% { transform: rotate(-100deg); }
+  50% { transform: rotate(6deg); }
+}
+@keyframes ex-fly-l {
+  0%, 100% { transform: rotate(-55deg); }
+  50% { transform: rotate(-4deg); }
+}
+@keyframes ex-fly-r {
+  0%, 100% { transform: rotate(55deg); }
+  50% { transform: rotate(4deg); }
+}
+@keyframes ex-hinge {
+  0%, 100% { transform: rotate(0deg); }
+  50% { transform: rotate(52deg); }
+}
+@keyframes ex-crunch {
+  0%, 100% { transform: rotate(0deg); }
+  50% { transform: rotate(-34deg); }
+}
+@keyframes ex-calf {
+  0%, 100% { transform: translateY(0px); }
+  50% { transform: translateY(-7px); }
+}
+@keyframes ex-pulse-muscle {
+  0%, 100% { opacity: 0.45; }
+  50% { opacity: 1; }
+}
+
+.ex-anim-press { animation: ex-vertical-bob 2.2s ease-in-out infinite; }
+.ex-anim-pulldown { animation: ex-pulldown 2.2s ease-in-out infinite; }
+.ex-anim-row { animation: ex-row 2.0s ease-in-out infinite; }
+.ex-anim-squat { animation: ex-squat-body 2.4s ease-in-out infinite; }
+.ex-anim-shoulder { animation: ex-vertical-bob-sm 2.2s ease-in-out infinite; }
+.ex-anim-raise-r { animation: ex-swing-arm-r 2.4s ease-in-out infinite; }
+.ex-anim-raise-l { animation: ex-swing-arm-l 2.4s ease-in-out infinite; }
+.ex-anim-curl { animation: ex-curl 2.1s ease-in-out infinite; }
+.ex-anim-triceps { animation: ex-triceps 2.0s ease-in-out infinite; }
+.ex-anim-fly-l { animation: ex-fly-l 2.3s ease-in-out infinite; }
+.ex-anim-fly-r { animation: ex-fly-r 2.3s ease-in-out infinite; }
+.ex-anim-hinge { animation: ex-hinge 2.5s ease-in-out infinite; }
+.ex-anim-crunch { animation: ex-crunch 2.0s ease-in-out infinite; }
+.ex-anim-calf { animation: ex-calf 1.6s ease-in-out infinite; }
+.ex-anim-muscle { animation: ex-pulse-muscle 2.2s ease-in-out infinite; }
+
 @media print {
   @page {
     size: A4;

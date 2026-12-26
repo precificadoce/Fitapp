@@ -692,7 +692,12 @@ function FittrackApp() {
 
   const handleUpdatePlan = async (
     id: string,
-    patch: Partial<Pick<WorkoutPlan, 'durationWeeks' | 'phaseOrder' | 'startDate' | 'planStatus' | 'isActive'>>,
+    patch: Partial<
+      Pick<
+        WorkoutPlan,
+        'name' | 'splitType' | 'summary' | 'scheduleText' | 'deloadNote' | 'durationWeeks' | 'phaseOrder' | 'startDate' | 'planStatus' | 'isActive'
+      >
+    >,
   ) => {
     setPlans((prev) => prev.map((p) => (p.id === id ? { ...p, ...patch } : p)));
     if (canUseCloud && !id.startsWith('local_')) {

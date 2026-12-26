@@ -1,6 +1,9 @@
-import React, { useState } from 'react';
-import { Plus, Trash2, ChevronUp, ChevronDown, Clock, Dumbbell, Check, Loader2 } from 'lucide-react';
+import React, { useState, useEffect } from 'react';
+import { Plus, Trash2, ChevronUp, ChevronDown, Clock, Dumbbell, Check, Loader2, X } from 'lucide-react';
 import type { WorkoutPlan } from '../types';
+import { parsePlanWorkoutDays } from '../lib/planUtils';
+import { getExercisesForMuscle } from '../lib/exerciseCatalog';
+import { ExerciseAnimation } from './ExerciseAnimation';
 
 export const TECHNIQUE_OPTIONS = [
   'Tradicional',
@@ -41,6 +44,8 @@ interface CustomDayDraft {
 
 interface CustomWorkoutBuilderProps {
   muscleGroups: string[];
+  initialPlan?: WorkoutPlan | null;
+  onCancelEdit?: () => void;
   onSave: (plan: {
     name: string;
     splitType: string;
@@ -67,6 +72,69 @@ function createEmptyExercise(defaultMuscle = 'Peito'): CustomExerciseDraft {
     technique: 'Tradicional',
     customTechnique: '',
     note: '',
+  };
+}
+
+function parseInitialPlanState(plan: WorkoutPlan, muscleGroups: string[]) {
+  const durationMatch = plan.scheduleText.match(/~?\s*(\d{2,3})\s*min/i);
+  const parsedMinutes = durationMatch ? Math.max(10, Math.min(240, Number(durationMatch[1]))) : 50;
+  const parsedDays = parsePlanWorkoutDays(plan.scheduleText);
+
+  const days: CustomDayDraft[] =
+    parsedDays.length > 0
+      ? parsedDays.map((day, idx) => ({
+          id: makeId(`day_${idx}`),
+          label: day.shortLabel || day.title || `Treino ${DAY_LETTERS[idx] || idx + 1}`,
+          exercises: day.exercises.map((ex) => {
+            const safeMuscle = muscleGroups.includes(ex.muscleGroup)
+              ? ex.muscleGroup
+              : muscleGroups[0] || 'Peito';
+            const rawTech = (ex.technique || '').trim();
+            const isKnownTech = TECHNIQUE_OPTIONS.some(
+              (opt) => opt.toLowerCase() === rawTech.toLowerCase(),
+            );
+            const matchedTech = isKnownTech
+              ? TECHNIQUE_OPTIONS.find((opt) => opt.toLowerCase() === rawTech.toLowerCase()) || 'Tradicional'
+              : rawTech
+                ? 'Outro'
+                : 'Tradicional';
+            const noteMatch = ex.details.match(/\(([^)]{2,80})\)\s*$/);
+            const cleanReps = ex.targetRepsLabel
+              ? ex.targetRepsLabel.replace(/\s*reps?$/i, '').replace(/–/g, '-').trim()
+              : String(ex.suggestedReps || '10');
+
+            return {
+              id: makeId('ex'),
+              name: ex.name,
+              muscleGroup: safeMuscle,
+              sets: ex.targetSets || 3,
+              reps: cleanReps,
+              restSec: ex.restSec || 90,
+              technique: matchedTech,
+              customTechnique: matchedTech === 'Outro' ? rawTech : '',
+              note: noteMatch ? noteMatch[1].trim() : '',
+            };
+          }),
+        }))
+      : [
+          {
+            id: makeId('day'),
+            label: 'Treino A',
+            exercises: [createEmptyExercise(muscleGroups[0] || 'Peito')],
+          },
+        ];
+
+  const cleanDeload = plan.deloadNote
+    ? plan.deloadNote.replace(/^Observa[cç][oõ]es do atleta:\s*/i, '').trim()
+    : '';
+
+  return {
+    planName: plan.name || '',
+    splitType: CUSTOM_SPLITS.includes(plan.splitType) ? plan.splitType : 'ABC',
+    sessionDurationMin: parsedMinutes,
+    durationWeeks: plan.durationWeeks || 8,
+    extraNotes: cleanDeload.startsWith('Mantenha execução controlada') ? '' : cleanDeload,
+    days,
   };
 }
 
@@ -120,7 +188,13 @@ function formatDayScheduleText(
   return blocks.join('\n\n').slice(0, 3900);
 }
 
-export function CustomWorkoutBuilder({ muscleGroups, onSave }: CustomWorkoutBuilderProps) {
+export function CustomWorkoutBuilder({
+  muscleGroups,
+  initialPlan,
+  onCancelEdit,
+  onSave,
+}: CustomWorkoutBuilderProps) {
+  const isEditing = Boolean(initialPlan);
   const [planName, setPlanName] = useState('');
   const [splitType, setSplitType] = useState('ABC');
   const [sessionDurationMin, setSessionDurationMin] = useState(50);
@@ -137,6 +211,20 @@ export function CustomWorkoutBuilder({ muscleGroups, onSave }: CustomWorkoutBuil
   const [activeDayIdx, setActiveDayIdx] = useState(0);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
+
+  useEffect(() => {
+    if (initialPlan) {
+      const hydrated = parseInitialPlanState(initialPlan, muscleGroups);
+      setPlanName(hydrated.planName);
+      setSplitType(hydrated.splitType);
+      setSessionDurationMin(hydrated.sessionDurationMin);
+      setDurationWeeks(hydrated.durationWeeks);
+      setExtraNotes(hydrated.extraNotes);
+      setDays(hydrated.days);
+      setActiveDayIdx(0);
+      setError('');
+    }
+  }, [initialPlan, muscleGroups]);
 
   const safeDayIdx = Math.min(activeDayIdx, days.length - 1);
   const activeDay = days[safeDayIdx];
@@ -231,16 +319,18 @@ export function CustomWorkoutBuilder({ muscleGroups, onSave }: CustomWorkoutBuil
           : 'Mantenha execução controlada e considere reduzir o volume em 30–40% se sentir fadiga acumulada.',
         activateNow,
       });
-      setPlanName('');
-      setExtraNotes('');
-      setDays([
-        {
-          id: makeId('day'),
-          label: 'Treino A',
-          exercises: [createEmptyExercise(muscleGroups[0] || 'Peito')],
-        },
-      ]);
-      setActiveDayIdx(0);
+      if (!isEditing) {
+        setPlanName('');
+        setExtraNotes('');
+        setDays([
+          {
+            id: makeId('day'),
+            label: 'Treino A',
+            exercises: [createEmptyExercise(muscleGroups[0] || 'Peito')],
+          },
+        ]);
+        setActiveDayIdx(0);
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Não foi possível salvar seu treino.');
     } finally {
@@ -255,6 +345,24 @@ export function CustomWorkoutBuilder({ muscleGroups, onSave }: CustomWorkoutBuil
 
   return (
     <form onSubmit={handleSubmit} className="space-y-4">
+      {isEditing && (
+        <div className="bg-accent/10 border border-accent/30 rounded-2xl px-3.5 py-2.5 flex items-center justify-between gap-2 text-xs">
+          <span className="text-ink font-medium truncate">
+            Editando: <strong className="text-accent">{initialPlan?.name}</strong>
+          </span>
+          {onCancelEdit && (
+            <button
+              type="button"
+              onClick={onCancelEdit}
+              className="p-1 rounded-lg text-ink-soft hover:text-ink shrink-0 inline-flex items-center gap-1"
+              aria-label="Cancelar edição"
+            >
+              <X className="w-3.5 h-3.5" /> Cancelar
+            </button>
+          )}
+        </div>
+      )}
+
       <div className="space-y-3">
         <div className="space-y-1">
           <label className="text-xs text-ink-muted">Nome do treino</label>
@@ -368,179 +476,220 @@ export function CustomWorkoutBuilder({ muscleGroups, onSave }: CustomWorkoutBuil
 
       {/* Exercise Cards */}
       <div className="space-y-3">
-        {activeDay.exercises.map((ex, idx) => (
-          <div key={ex.id} className="bg-elevated rounded-2xl p-3.5 border border-line space-y-2.5">
-            <div className="flex items-center justify-between gap-2">
-              <span className="inline-flex items-center gap-1.5 text-xs font-bold text-accent">
-                <Dumbbell className="w-3.5 h-3.5" />
-                Exercício {idx + 1}
-              </span>
-              <div className="flex items-center gap-1">
-                <button
-                  type="button"
-                  onClick={() => moveExercise(idx, -1)}
-                  disabled={idx === 0}
-                  className="p-1 rounded-lg text-ink-faint hover:text-ink disabled:opacity-30"
-                  aria-label="Mover para cima"
-                >
-                  <ChevronUp className="w-4 h-4" />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => moveExercise(idx, 1)}
-                  disabled={idx === activeDay.exercises.length - 1}
-                  className="p-1 rounded-lg text-ink-faint hover:text-ink disabled:opacity-30"
-                  aria-label="Mover para baixo"
-                >
-                  <ChevronDown className="w-4 h-4" />
-                </button>
-                {activeDay.exercises.length > 1 && (
+        {activeDay.exercises.map((ex, idx) => {
+          const suggestions = getExercisesForMuscle(ex.muscleGroup);
+          const selectedPreset = suggestions.includes(ex.name) ? ex.name : '';
+
+          return (
+            <div key={ex.id} className="bg-elevated rounded-2xl p-3.5 border border-line space-y-2.5">
+              <div className="flex items-center justify-between gap-2">
+                <span className="inline-flex items-center gap-1.5 text-xs font-bold text-accent">
+                  <Dumbbell className="w-3.5 h-3.5" />
+                  Exercício {idx + 1}
+                </span>
+                <div className="flex items-center gap-1">
                   <button
                     type="button"
-                    onClick={() => removeExercise(ex.id)}
-                    className="p-1 rounded-lg text-ink-faint hover:text-[#FF5C5C]"
-                    aria-label="Remover exercício"
+                    onClick={() => moveExercise(idx, -1)}
+                    disabled={idx === 0}
+                    className="p-1 rounded-lg text-ink-faint hover:text-ink disabled:opacity-30"
+                    aria-label="Mover para cima"
                   >
-                    <Trash2 className="w-3.5 h-3.5" />
+                    <ChevronUp className="w-4 h-4" />
                   </button>
-                )}
+                  <button
+                    type="button"
+                    onClick={() => moveExercise(idx, 1)}
+                    disabled={idx === activeDay.exercises.length - 1}
+                    className="p-1 rounded-lg text-ink-faint hover:text-ink disabled:opacity-30"
+                    aria-label="Mover para baixo"
+                  >
+                    <ChevronDown className="w-4 h-4" />
+                  </button>
+                  {activeDay.exercises.length > 1 && (
+                    <button
+                      type="button"
+                      onClick={() => removeExercise(ex.id)}
+                      className="p-1 rounded-lg text-ink-faint hover:text-[#FF5C5C]"
+                      aria-label="Remover exercício"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  )}
+                </div>
               </div>
-            </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-12 gap-2">
-              <div className="sm:col-span-7">
-                <input
-                  type="text"
-                  className={compactInputCls}
-                  placeholder="Ex: Supino reto com halteres"
-                  value={ex.name}
-                  onChange={(e) => updateExercise(ex.id, { name: e.target.value })}
-                  maxLength={90}
-                />
-              </div>
-              <div className="sm:col-span-5">
-                <select
-                  className={compactInputCls}
-                  value={ex.muscleGroup}
-                  onChange={(e) => updateExercise(ex.id, { muscleGroup: e.target.value })}
-                  aria-label="Grupo muscular"
-                >
-                  {muscleGroups.map((m) => (
-                    <option key={m} value={m}>
-                      {m}
-                    </option>
-                  ))}
-                </select>
-              </div>
-            </div>
+              {/* Muscle category + quick exercise selector + editable name */}
+              <div className="space-y-2">
+                <div className="grid grid-cols-1 sm:grid-cols-12 gap-2">
+                  <div className="sm:col-span-5">
+                    <label className="text-[11px] text-ink-muted block mb-0.5">Parte do corpo</label>
+                    <select
+                      className={compactInputCls}
+                      value={ex.muscleGroup}
+                      onChange={(e) => {
+                        const nextMuscle = e.target.value;
+                        updateExercise(ex.id, { muscleGroup: nextMuscle });
+                      }}
+                      aria-label="Grupo muscular"
+                    >
+                      {muscleGroups.map((m) => (
+                        <option key={m} value={m}>
+                          {m}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div className="sm:col-span-7">
+                    <label className="text-[11px] text-ink-muted block mb-0.5">
+                      Escolher exercício de {ex.muscleGroup}
+                    </label>
+                    <select
+                      className={compactInputCls}
+                      value={selectedPreset}
+                      onChange={(e) => {
+                        if (e.target.value) {
+                          updateExercise(ex.id, { name: e.target.value });
+                        }
+                      }}
+                      aria-label={`Lista de exercícios de ${ex.muscleGroup}`}
+                    >
+                      <option value="">Selecionar da lista...</option>
+                      {suggestions.map((name) => (
+                        <option key={name} value={name}>
+                          {name}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
 
-            <div className="grid grid-cols-3 gap-2">
-              <div className="space-y-0.5">
-                <label className="text-[11px] text-ink-muted">Séries</label>
-                <input
-                  type="number"
-                  min={1}
-                  max={15}
-                  className={`${compactInputCls} font-mono tabular-nums`}
-                  value={ex.sets}
-                  onChange={(e) => updateExercise(ex.id, { sets: Number(e.target.value) })}
-                />
-              </div>
-              <div className="space-y-0.5">
-                <label className="text-[11px] text-ink-muted">Repetições</label>
-                <input
-                  type="text"
-                  className={`${compactInputCls} font-mono tabular-nums`}
-                  placeholder="8-12"
-                  value={ex.reps}
-                  onChange={(e) => updateExercise(ex.id, { reps: e.target.value })}
-                  maxLength={24}
-                />
-              </div>
-              <div className="space-y-0.5">
-                <label className="text-[11px] text-ink-muted">Descanso (s)</label>
-                <input
-                  type="number"
-                  min={0}
-                  max={600}
-                  className={`${compactInputCls} font-mono tabular-nums`}
-                  value={ex.restSec}
-                  onChange={(e) => updateExercise(ex.id, { restSec: Number(e.target.value) })}
-                />
-              </div>
-            </div>
-
-            <div className="flex items-center gap-1.5 flex-wrap">
-              <span className="text-[11px] text-ink-faint">Descanso rápido:</span>
-              {REST_PRESETS.map((sec) => (
-                <button
-                  key={sec}
-                  type="button"
-                  onClick={() => updateExercise(ex.id, { restSec: sec })}
-                  className={`px-2 py-0.5 rounded-lg text-[11px] font-mono tabular-nums border transition ${
-                    ex.restSec === sec
-                      ? 'bg-accent/15 border-accent/50 text-accent font-bold'
-                      : 'bg-surface border-line text-ink-muted hover:text-ink'
-                  }`}
-                >
-                  {sec}s
-                </button>
-              ))}
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-              <div className="space-y-0.5">
-                <label className="text-[11px] text-ink-muted">Tipo / técnica</label>
-                <select
-                  className={compactInputCls}
-                  value={ex.technique}
-                  onChange={(e) => updateExercise(ex.id, { technique: e.target.value })}
-                >
-                  {TECHNIQUE_OPTIONS.map((tech) => (
-                    <option key={tech} value={tech}>
-                      {tech}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <div className="space-y-0.5">
-                <label className="text-[11px] text-ink-muted">
-                  {ex.technique === 'Outro' ? 'Qual técnica?' : 'Observação (opcional)'}
-                </label>
-                {ex.technique === 'Outro' ? (
+                <div>
+                  <label className="text-[11px] text-ink-muted block mb-0.5">
+                    Nome do exercício (pode digitar ou editar)
+                  </label>
                   <input
                     type="text"
                     className={compactInputCls}
-                    placeholder="Ex: Pré-exaustão, Negativa"
-                    value={ex.customTechnique}
-                    onChange={(e) => updateExercise(ex.id, { customTechnique: e.target.value })}
-                    maxLength={40}
+                    placeholder="Ex: Supino reto com halteres"
+                    value={ex.name}
+                    onChange={(e) => updateExercise(ex.id, { name: e.target.value })}
+                    maxLength={90}
                   />
-                ) : (
+                </div>
+
+                {/* Live Animated Exercise Preview */}
+                <ExerciseAnimation exerciseName={ex.name} muscleGroup={ex.muscleGroup} size="sm" />
+              </div>
+
+              <div className="grid grid-cols-3 gap-2">
+                <div className="space-y-0.5">
+                  <label className="text-[11px] text-ink-muted">Séries</label>
+                  <input
+                    type="number"
+                    min={1}
+                    max={15}
+                    className={`${compactInputCls} font-mono tabular-nums`}
+                    value={ex.sets}
+                    onChange={(e) => updateExercise(ex.id, { sets: Number(e.target.value) })}
+                  />
+                </div>
+                <div className="space-y-0.5">
+                  <label className="text-[11px] text-ink-muted">Repetições</label>
                   <input
                     type="text"
-                    className={compactInputCls}
-                    placeholder="Ex: pausa embaixo, drop na última"
-                    value={ex.note}
-                    onChange={(e) => updateExercise(ex.id, { note: e.target.value })}
-                    maxLength={80}
+                    className={`${compactInputCls} font-mono tabular-nums`}
+                    placeholder="8-12"
+                    value={ex.reps}
+                    onChange={(e) => updateExercise(ex.id, { reps: e.target.value })}
+                    maxLength={24}
                   />
-                )}
+                </div>
+                <div className="space-y-0.5">
+                  <label className="text-[11px] text-ink-muted">Descanso (s)</label>
+                  <input
+                    type="number"
+                    min={0}
+                    max={600}
+                    className={`${compactInputCls} font-mono tabular-nums`}
+                    value={ex.restSec}
+                    onChange={(e) => updateExercise(ex.id, { restSec: Number(e.target.value) })}
+                  />
+                </div>
               </div>
-            </div>
 
-            {ex.technique === 'Outro' && (
-              <input
-                type="text"
-                className={compactInputCls}
-                placeholder="Observação opcional (ex: controlar descida em 3s)"
-                value={ex.note}
-                onChange={(e) => updateExercise(ex.id, { note: e.target.value })}
-                maxLength={80}
-              />
-            )}
-          </div>
-        ))}
+              <div className="flex items-center gap-1.5 flex-wrap">
+                <span className="text-[11px] text-ink-faint">Descanso rápido:</span>
+                {REST_PRESETS.map((sec) => (
+                  <button
+                    key={sec}
+                    type="button"
+                    onClick={() => updateExercise(ex.id, { restSec: sec })}
+                    className={`px-2 py-0.5 rounded-lg text-[11px] font-mono tabular-nums border transition ${
+                      ex.restSec === sec
+                        ? 'bg-accent/15 border-accent/50 text-accent font-bold'
+                        : 'bg-surface border-line text-ink-muted hover:text-ink'
+                    }`}
+                  >
+                    {sec}s
+                  </button>
+                ))}
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <div className="space-y-0.5">
+                  <label className="text-[11px] text-ink-muted">Tipo / técnica</label>
+                  <select
+                    className={compactInputCls}
+                    value={ex.technique}
+                    onChange={(e) => updateExercise(ex.id, { technique: e.target.value })}
+                  >
+                    {TECHNIQUE_OPTIONS.map((tech) => (
+                      <option key={tech} value={tech}>
+                        {tech}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div className="space-y-0.5">
+                  <label className="text-[11px] text-ink-muted">
+                    {ex.technique === 'Outro' ? 'Qual técnica?' : 'Observação (opcional)'}
+                  </label>
+                  {ex.technique === 'Outro' ? (
+                    <input
+                      type="text"
+                      className={compactInputCls}
+                      placeholder="Ex: Pré-exaustão, Negativa"
+                      value={ex.customTechnique}
+                      onChange={(e) => updateExercise(ex.id, { customTechnique: e.target.value })}
+                      maxLength={40}
+                    />
+                  ) : (
+                    <input
+                      type="text"
+                      className={compactInputCls}
+                      placeholder="Ex: pausa embaixo, drop na última"
+                      value={ex.note}
+                      onChange={(e) => updateExercise(ex.id, { note: e.target.value })}
+                      maxLength={80}
+                    />
+                  )}
+                </div>
+              </div>
+
+              {ex.technique === 'Outro' && (
+                <input
+                  type="text"
+                  className={compactInputCls}
+                  placeholder="Observação opcional (ex: controlar descida em 3s)"
+                  value={ex.note}
+                  onChange={(e) => updateExercise(ex.id, { note: e.target.value })}
+                  maxLength={80}
+                />
+              )}
+            </div>
+          );
+        })}
 
         <button
           type="button"
@@ -563,26 +712,43 @@ export function CustomWorkoutBuilder({ muscleGroups, onSave }: CustomWorkoutBuil
         />
       </div>
 
-      <label className="flex items-center gap-2.5 text-xs text-ink-soft cursor-pointer">
-        <input
-          type="checkbox"
-          checked={activateNow}
-          onChange={(e) => setActivateNow(e.target.checked)}
-          className="accent-accent w-4 h-4"
-        />
-        Ativar este treino agora na aba Séries
-      </label>
+      {!isEditing && (
+        <label className="flex items-center gap-2.5 text-xs text-ink-soft cursor-pointer">
+          <input
+            type="checkbox"
+            checked={activateNow}
+            onChange={(e) => setActivateNow(e.target.checked)}
+            className="accent-[var(--ms-accent)] w-4 h-4"
+          />
+          Ativar este treino agora na aba Séries
+        </label>
+      )}
 
       {error && <p className="text-xs text-[#FF8A8A]">{error}</p>}
 
-      <button
-        type="submit"
-        disabled={saving}
-        className="w-full h-11 rounded-2xl bg-accent text-accent-ink font-bold text-sm flex items-center justify-center gap-2 hover:brightness-105 transition disabled:opacity-60"
-      >
-        {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Check className="w-4 h-4 stroke-[2.5]" />}
-        {saving ? 'Salvando treino...' : 'Salvar meu treino'}
-      </button>
+      <div className="flex items-center gap-2">
+        {isEditing && onCancelEdit && (
+          <button
+            type="button"
+            onClick={onCancelEdit}
+            className="h-11 px-4 rounded-2xl bg-elevated border border-line text-ink-soft font-semibold text-sm hover:text-ink transition"
+          >
+            Cancelar
+          </button>
+        )}
+        <button
+          type="submit"
+          disabled={saving}
+          className="flex-1 h-11 rounded-2xl bg-accent text-accent-ink font-bold text-sm flex items-center justify-center gap-2 hover:brightness-105 transition disabled:opacity-60"
+        >
+          {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Check className="w-4 h-4 stroke-[2.5]" />}
+          {saving
+            ? 'Salvando...'
+            : isEditing
+              ? 'Salvar alterações do plano'
+              : 'Salvar meu treino'}
+        </button>
+      </div>
     </form>
   );
 }
